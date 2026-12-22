@@ -72,7 +72,9 @@ let
 
   qs = "${lib.getExe pkgs.quickshell} -p ${self}/quickshell";
   panelEnv = lib.concatStringsSep " " (
-    [ "DOFUS_PANEL_COLORS=${pkgs.writeText "dofus-panel-colors.json" (builtins.toJSON cfg.panels.colors)}" ]
+    [
+      "DOFUS_PANEL_COLORS=${pkgs.writeText "dofus-panel-colors.json" (builtins.toJSON cfg.panels.colors)}"
+    ]
     ++ lib.optional (cfg.panels.classIcons != null) "DOFUS_CLASS_ICONS=${cfg.panels.classIcons}"
     ++ lib.optional (cfg.panels.font != null) "DOFUS_PANEL_FONT=${lib.escapeShellArg cfg.panels.font}"
   );
@@ -307,6 +309,17 @@ in
       };
     };
 
+    waybarModule = mkOption {
+      type = types.attrs;
+      readOnly = true;
+      description = ''
+        A waybar custom module showing the team, the focused client and which
+        turn hashes are learned. Clicks: left picks the name region, right
+        learns the focused character, middle turns the swap on or off. Use it
+        as `"custom/dofus" = config.programs.dofus-hypr.waybarModule;`.
+      '';
+    };
+
     extraModules = mkOption {
       type = types.attrsOf types.path;
       default = { };
@@ -329,7 +342,22 @@ in
       }
     ];
 
+    programs.dofus-hypr.waybarModule =
+      let
+        roster = lib.getExe packages.dofus-roster;
+      in
+      {
+        exec = roster;
+        return-type = "json";
+        escape = false;
+        restart-interval = 5;
+        on-click = "${roster} calibrate";
+        on-click-right = "${roster} learn";
+        on-click-middle = "${roster} toggle";
+      };
+
     home.packages = with packages; [
+      dofus-roster
       dofus-swap
       dofus-hunt
       dofus-copy-settings

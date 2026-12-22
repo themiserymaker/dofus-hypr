@@ -36,6 +36,10 @@
         smoke = pkgs.runCommand "dofus-hypr-smoke" { nativeBuildInputs = [ pkgs.lua5_4 ]; } ''
           lua ${./tests/smoke.lua} ${./lua} > $out
         '';
+        # The waybar roster's text and tooltip against a fake hyprctl.
+        roster = pkgs.runCommand "dofus-hypr-roster" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+          python ${./tests/roster_test.py} ${./pkgs/roster/dofus_roster.py} > $out
+        '';
       });
 
       homeManagerModules.default = import ./modules/home-manager.nix self;

@@ -33,6 +33,13 @@ rec {
         hyprland
       ];
 
+  dofus-roster = python "dofus-roster" ./roster/dofus_roster.py (_: [ ]) [
+    hyprland
+    dofus-swap
+    pkgs.procps
+    pkgs.libnotify
+  ];
+
   dofus-name = shell "dofus-name" ./scripts/dofus-name.sh [
     pkgs.coreutils
     pkgs.gawk
