@@ -71,6 +71,11 @@ let
   };
 
   qs = "${lib.getExe pkgs.quickshell} -p ${self}/quickshell";
+  panelEnv = lib.concatStringsSep " " (
+    [ "DOFUS_PANEL_COLORS=${pkgs.writeText "dofus-panel-colors.json" (builtins.toJSON cfg.panels.colors)}" ]
+    ++ lib.optional (cfg.panels.classIcons != null) "DOFUS_CLASS_ICONS=${cfg.panels.classIcons}"
+    ++ lib.optional (cfg.panels.font != null) "DOFUS_PANEL_FONT=${lib.escapeShellArg cfg.panels.font}"
+  );
 
   settings = {
     title_prefix = cfg.titlePrefix;
@@ -112,6 +117,7 @@ let
     panels = {
       inherit (cfg.panels) enable;
       inherit qs;
+      start = "env ${panelEnv} ${qs}";
     };
     extra_modules = map (name: "dofus.extra.${name}") (lib.attrNames cfg.extraModules);
     bin = {
@@ -277,10 +283,28 @@ in
       description = "Only the focused client is heard.";
     };
 
-    panels.enable = mkOption {
-      type = types.bool;
-      default = true;
-      description = "Start the team manager and class panels with Hyprland.";
+    panels = {
+      enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Start the team manager and class panels with Hyprland.";
+      };
+      colors = mkOption {
+        type = types.attrsOf types.str;
+        default = { };
+        example = lib.literalExpression "config.lib.stylix.colors.withHashtag";
+        description = "base16 colours (base00 … base0F, with #) for the panels.";
+      };
+      font = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = "Font family of the panels.";
+      };
+      classIcons = mkOption {
+        type = types.nullOr types.path;
+        default = null;
+        description = "Directory of <class>.png emblems (feca.png, iop.png, …). Not shipped: they are Ankama's art.";
+      };
     };
 
     extraModules = mkOption {

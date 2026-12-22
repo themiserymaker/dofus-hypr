@@ -18,7 +18,7 @@ package.loaded["dofus.settings"] = {
   swap = { enable = true },
   ganymede = { follow_clients = true },
   audio = { follow_focus = true },
-  panels = { enable = false, qs = "true" },
+  panels = { enable = false, qs = "true", start = "true" },
   extra_modules = {},
   bin = { dofus_name = "true", dofus_audio = "true", dofus_swap = "true", ganymede = "true" },
 }

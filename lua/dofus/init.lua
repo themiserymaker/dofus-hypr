@@ -99,7 +99,7 @@ binds.install_leader(keys.leader)
 
 hl.on("hyprland.start", function()
   if settings.panels.enable then
-    hl.exec_cmd(settings.panels.qs)
+    hl.exec_cmd(settings.panels.start)
   end
 end)
 

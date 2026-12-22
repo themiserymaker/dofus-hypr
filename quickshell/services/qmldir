@@ -1,0 +1,7 @@
+singleton Theme Theme.qml
+singleton PanelBus PanelBus.qml
+singleton Hypr Hypr.qml
+singleton DofusState DofusState.qml
+singleton DofusWindows DofusWindows.qml
+singleton DofusClasses DofusClasses.qml
+Store Store.qml
