@@ -31,6 +31,13 @@
         }
       );
 
+      checks = forSystems (pkgs: {
+        # The Lua module under a stub `hl`: loads, groups, focuses, passes keys on.
+        smoke = pkgs.runCommand "dofus-hypr-smoke" { nativeBuildInputs = [ pkgs.lua5_4 ]; } ''
+          lua ${./tests/smoke.lua} ${./lua} > $out
+        '';
+      });
+
       homeManagerModules.default = import ./modules/home-manager.nix self;
 
       formatter = forSystems (pkgs: pkgs.nixfmt-tree);

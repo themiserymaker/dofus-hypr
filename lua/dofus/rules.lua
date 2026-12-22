@@ -1,0 +1,60 @@
+-- Window rules: clients on the Dofus workspace as one group that keeps
+-- rendering behind the front tab; the launcher's overlay, the browser and the
+-- hunt beside them.
+local common = require("dofus.common")
+local settings = require("dofus.settings")
+
+local ws = "name:" .. settings.workspace
+
+hl.window_rule({
+  match = { initial_class = common.CLASS },
+  workspace = ws,
+  group = "set always",
+  content = "game",
+  opacity = "1.0 override",
+  no_anim = true,
+  render_unfocused = true,
+  suppress_event = "fullscreen",
+})
+
+hl.window_rule({
+  match = { class = "Ankama Launcher", title = "overlay" },
+  workspace = ws,
+  float = true,
+  center = true,
+  group = "barred",
+})
+
+if settings.browser then
+  hl.window_rule({
+    match = { initial_class = settings.browser.class },
+    workspace = ws,
+    group = "barred",
+  })
+end
+
+-- A narrow column beside the game, sized by the monitor so it fits a laptop.
+hl.window_rule({
+  match = { class = settings.hunt.class },
+  float = true,
+  size = { "monitor_w * 0.18", "monitor_h * 0.6" },
+})
+
+-- Ganymède and its popups (same class) float over the group; the guide itself
+-- never takes focus on open, a popup must, to be typed into.
+local GANYMEDE = "(?i)ganymede|com\\.ganymede\\.ganymede-app"
+hl.window_rule({
+  match = { class = GANYMEDE },
+  workspace = ws,
+  float = true,
+  opacity = "1.0 override",
+  no_anim = true,
+})
+hl.window_rule({
+  match = { class = GANYMEDE, title = "Ganymède" },
+  no_initial_focus = true,
+})
+
+if settings.monitor then
+  hl.workspace_rule({ workspace = ws, monitor = settings.monitor })
+end
