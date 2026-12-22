@@ -1,0 +1,72 @@
+# The command-line helpers, each with the tools it calls on its PATH.
+{ pkgs, hyprland }:
+let
+  inherit (pkgs) lib;
+
+  shell =
+    name: file: runtimeInputs:
+    pkgs.writeShellApplication {
+      inherit name runtimeInputs;
+      text = builtins.readFile file;
+    };
+
+  python =
+    name: file: libraries: runtimeInputs:
+    let
+      env = pkgs.python3.withPackages libraries;
+    in
+    pkgs.writeShellApplication {
+      inherit name runtimeInputs;
+      text = ''exec ${lib.getExe env} ${file} "$@"'';
+    };
+in
+rec {
+  dofus-swap = python "dofus-swap" ./swap/dofus_swap.py (p: [
+    p.imagehash
+    p.pillow
+  ]) [ pkgs.grim pkgs.slurp hyprland ];
+
+  dofus-name = shell "dofus-name" ./scripts/dofus-name.sh [
+    pkgs.coreutils
+    pkgs.gawk
+    pkgs.xdotool
+  ];
+
+  dofus-audio = shell "dofus-audio" ./scripts/dofus-audio.sh [
+    pkgs.pulseaudio
+    pkgs.jq
+  ];
+
+  dofus-hunt = python "dofus-hunt" ./scripts/dofus-hunt.py (_: [ ]) [
+    pkgs.fzf
+    pkgs.wl-clipboard
+  ];
+
+  dofus-copy-settings = shell "dofus-copy-settings" ./scripts/copy-settings.sh [
+    pkgs.coreutils
+    pkgs.findutils
+    pkgs.gnused
+    pkgs.libnotify
+  ];
+
+  ganymede = shell "ganymede" ./scripts/ganymede.sh [
+    pkgs.curl
+    pkgs.gawk
+    pkgs.coreutils
+    pkgs.libnotify
+    pkgs.appimage-run
+  ];
+
+  ankama-memwatch = shell "ankama-memwatch" ./scripts/ankama-memwatch.sh [
+    pkgs.coreutils
+    pkgs.gawk
+    pkgs.procps
+    pkgs.libnotify
+  ];
+
+  dofus-launch-env = shell "dofus-launch-env" ./scripts/launch-env.sh [
+    pkgs.coreutils
+    ankama-memwatch
+    ganymede
+  ];
+}
