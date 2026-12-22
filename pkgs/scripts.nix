@@ -21,10 +21,17 @@ let
     };
 in
 rec {
-  dofus-swap = python "dofus-swap" ./swap/dofus_swap.py (p: [
-    p.imagehash
-    p.pillow
-  ]) [ pkgs.grim pkgs.slurp hyprland ];
+  dofus-swap =
+    python "dofus-swap" ./swap/dofus_swap.py
+      (p: [
+        p.imagehash
+        p.pillow
+      ])
+      [
+        pkgs.grim
+        pkgs.slurp
+        hyprland
+      ];
 
   dofus-name = shell "dofus-name" ./scripts/dofus-name.sh [
     pkgs.coreutils
