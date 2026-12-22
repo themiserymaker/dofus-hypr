@@ -9,10 +9,10 @@ Dofus clients form one Hyprland group; focusing a member by title raises its
 tab within the group, the same way the F-key walk does.
 
 Workflow:
-    ./dofus_swap.py calibrate                    # slurp tight box around name pill
-    ./dofus_swap.py learn Iop             # while Iop popup visible
-    ./dofus_swap.py learn Cra                  # repeat per char...
-    ./dofus_swap.py run                          # detector
+    dofus-swap calibrate                    # slurp tight box around name pill
+    dofus-swap learn Iop             # while Iop popup visible
+    dofus-swap learn Cra                  # repeat per char...
+    dofus-swap run                          # detector
 """
 
 import argparse, io, json, os, re, subprocess, sys, time
@@ -459,25 +459,25 @@ Dofus auto turn-swap detector (Hyprland, phash-based).
 Watches the on-screen current-actor popup and focuses the matching Dofus window.
 
 WORKFLOW (one-time per machine / resolution / popup design):
-  1. ./dofus_swap.py calibrate
+  1. dofus-swap calibrate
        Drag tight box around the name pill (just "Iop"-style text).
-  2. ./dofus_swap.py learn <Name>      # while that char's popup is visible
+  2. dofus-swap learn <Name>      # while that char's popup is visible
        Repeat for every character on the roster. Hashes accumulate.
-  3. ./dofus_swap.py learned           # verify which chars are stored
-  4. ./dofus_swap.py inspect           # while popup visible: should show d≈0
-  5. ./dofus_swap.py run [--characters N1 N2 ...] [--debug] [--dry-run] [--no-fight]
+  3. dofus-swap learned           # verify which chars are stored
+  4. dofus-swap inspect           # while popup visible: should show d≈0
+  5. dofus-swap run [--characters N1 N2 ...] [--debug] [--dry-run] [--no-fight]
        Detector loop. Filter by roster. Survives Dofus restarts.
 
 FIGHT DETECTION (optional, hides/shows Ganymède for the length of a fight):
-  ./dofus_swap.py mark start    # slurp around the green "CHOOSE CHALLENGES" button
-  ./dofus_swap.py mark end      # slurp around the purple "Fight Over" banner
-  ./dofus_swap.py unmark start|end|all
+  dofus-swap mark start    # slurp around the green "CHOOSE CHALLENGES" button
+  dofus-swap mark end      # slurp around the purple "Fight Over" banner
+  dofus-swap unmark start|end|all
        Also bound to SUPER+d f s/e/c. One-shot edge-triggered: a fight start
        hides Ganymède only if it was visible, and a fight end shows it back
        only if THIS run hid it. --no-fight disables the check.
 
 OTHER:
-  ./dofus_swap.py list                 # show Dofus windows seen by hyprctl
+  dofus-swap list                 # show Dofus windows seen by hyprctl
 
 NOTES:
   * Re-running calibrate with a different region INVALIDATES all learned
@@ -493,6 +493,7 @@ def main():
     # otherwise hides ticks until an 8KB buffer fills).
     sys.stdout.reconfigure(line_buffering=True)
     ap = argparse.ArgumentParser(
+        prog="dofus-swap",
         description="Dofus auto turn-swap (template match).",
         epilog=USAGE,
         formatter_class=argparse.RawDescriptionHelpFormatter,
