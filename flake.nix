@@ -1,0 +1,38 @@
+{
+  description = "Dofus multi-account desktop on Hyprland: team naming, focus, audio, turn swap";
+
+  inputs = {
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+
+    # Pinned: the group patch below is written against this commit.
+    hyprland = {
+      url = "git+https://github.com/hyprwm/Hyprland?submodules=1&rev=289e195da8428929037bb4de75e394ff3b2d7a4e";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs =
+    {
+      self,
+      nixpkgs,
+      hyprland,
+    }:
+    let
+      inherit (nixpkgs) lib;
+      systems = [ "x86_64-linux" ];
+      forSystems = f: lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    in
+    {
+      packages = forSystems (
+        pkgs:
+        import ./pkgs {
+          inherit pkgs;
+          hyprland = hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
+        }
+      );
+
+      homeManagerModules.default = import ./modules/home-manager.nix self;
+
+      formatter = forSystems (pkgs: pkgs.nixfmt-tree);
+    };
+}

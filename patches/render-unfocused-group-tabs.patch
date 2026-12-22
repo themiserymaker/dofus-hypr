@@ -1,0 +1,16 @@
+diff --git a/src/render/Renderer.cpp b/src/render/Renderer.cpp
+index 6dbfc11b9..c66ee8902 100644
+--- a/src/render/Renderer.cpp
++++ b/src/render/Renderer.cpp
+@@ -203,7 +203,10 @@ IHyprRenderer::IHyprRenderer() {
+                     continue;
+                 }
+ 
+-                if (!w->wlSurface() || !w->wlSurface()->resource() || shouldRenderWindow(w.lock()))
++                // Skip only windows the regular frame path will serve. An inactive group member is on a visible
++                // workspace (shouldRenderWindow() is true) but input-blocked with zero alpha, so neither the
++                // render pass nor sendFrameEventsToWorkspace() sends it frame events.
++                if (!w->wlSurface() || !w->wlSurface()->resource() || (shouldRenderWindow(w.lock()) && w->acceptsInput() && w->alphaNonZero()))
+                     continue;
+ 
+                 w->wlSurface()->resource()->breadthfirst(
