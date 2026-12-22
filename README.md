@@ -1,0 +1,103 @@
+# dofus-hypr
+
+Playing several Dofus accounts at once on Hyprland: the clients as one tab
+group, keys to reach each character, only the focused client audible, and
+turn swapping for Dofus's Linux client, which never asks for focus itself.
+
+A proof of concept, packaged as a flake with a Home Manager module.
+
+**Not affiliated with Ankama.** It manages windows, audio streams and the
+client's own settings files. It does not read or change the game's memory,
+network traffic or files beyond those settings, sends no game input, and
+nothing acts without you pressing a key.
+
+## What it does
+
+- **One group.** Clients open on a `dofus` workspace as one tab group. A
+  patched Hyprland keeps the hidden tabs rendering, so clients behind the
+  front one keep running.
+- **Names.** Arm launch naming, start the team from the Ankama Launcher, and
+  each client is titled after its team slot (`Dofus <name>`), by process start
+  order rather than the order windows appear.
+- **Keys.** F1–F8 focus the first eight members that have a client;
+  next/previous cycle them. On any other window these keys pass through
+  unchanged. A bare Super press is swallowed (the client types it into chat).
+- **Audio.** Only the focused client is heard.
+- **Turn swap.** `dofus-swap` recognises the "current actor" popup by a
+  perceptual hash and focuses that character's client. It only focuses. It
+  can also hide Ganymède during fights.
+- **Companions.** Ganymède opens with the first client and closes with the
+  last, and remembers where you left it. A treasure hunt helper
+  (`dofus-hunt`, DofusDB) and a Dofus browser sit one key away.
+- **Panels.** A team manager and a class assigner (Quickshell), and a waybar
+  module for the team.
+- **Launch wrapper.** `dofus-launch-env` for NVIDIA (hidden clients stall
+  without it), no core dumps, and a warning before the OOM killer would take
+  every client at once.
+- **Settings copy.** One character's client settings to every account.
+
+## Use
+
+```nix
+# flake.nix
+inputs.dofus-hypr.url = "github:themiserymaker/dofus-hypr";
+
+# Home Manager
+imports = [ inputs.dofus-hypr.homeManagerModules.default ];
+programs.dofus-hypr = {
+  enable = true;
+  teams.main = {
+    members = [ "Iop" "Eniripsa" "Cra" ];
+    main = "Cra";
+  };
+  selected = "main";
+  classes = { Iop = "iop"; Eniripsa = "eniripsa"; Cra = "cra"; };
+};
+```
+
+Run Hyprland from `packages.<system>.hyprland` (it carries the patch) and
+load the module from `hyprland.lua`:
+
+```lua
+require("dofus")
+```
+
+Put the roster in waybar with
+`"custom/dofus" = config.programs.dofus-hypr.waybarModule;`.
+
+Start the launcher through `dofus-launch-env`.
+
+### Keys
+
+| Key | Action |
+|---|---|
+| F1–F8 | focus team member 1–8 |
+| F22, F24 / F23 | next / previous member |
+| Super+d | Dofus menu: launch naming (`d`), launcher (`a`), browser (`b`), team manager (`t`), classes (`l`), Ganymède (`g`), hunt (`h`), turn swap (`s`), fight markers (`f`), settings copy (`p`), close client (`;`) |
+
+All of them are options under `programs.dofus-hypr.binds`.
+
+### Turn swap
+
+1. Start a fight. When the "current actor" popup shows, pick the name region
+   (waybar module: left click, or `dofus-swap calibrate`).
+2. Learn each character while its popup shows: focus its client and right
+   click the module, or `dofus-swap learn <name>`.
+3. Turn it on: middle click, `Super+d s`, or `dofus-swap run`.
+
+### Team state
+
+Teams live in `$XDG_STATE_HOME/dofus-hypr/team.json`. Each Home Manager
+switch writes the declared teams into it; the team manager can change them
+until the next switch.
+
+### Extending
+
+`programs.dofus-hypr.extraModules` loads your own Lua files, which build on
+`require("dofus.api")`: the team, its main character, the clients, Dofus-only
+keys and menu entries.
+
+## Checks
+
+`nix flake check` runs the Lua module under a stub Hyprland and the waybar
+module against a fake `hyprctl`.
