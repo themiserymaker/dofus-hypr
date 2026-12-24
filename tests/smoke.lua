@@ -31,8 +31,31 @@ os.getenv = function(k)
 end
 
 local handlers, binds, submaps, executed, dispatched = {}, {}, {}, {}, {}
-local windows = {}
+local windows, timers = {}, {}
 local active
+
+-- Groups as Hyprland's Lua objects: members in tab order, add at an index.
+local Group = {}
+Group.__index = Group
+function Group:add(w, index)
+  table.insert(self.members, index or #self.members + 1, w)
+  w.group = self
+end
+function Group:remove(w)
+  for i, m in ipairs(self.members) do
+    if m == w then
+      table.remove(self.members, i)
+    end
+  end
+  w.group = nil
+end
+local function find(address)
+  for _, w in ipairs(windows) do
+    if "address:" .. w.address == address then
+      return w
+    end
+  end
+end
 local function dsp(name)
   return function(arg)
     return { dsp = name, arg = arg }
@@ -56,6 +79,15 @@ hl = {
   end,
   dispatch = function(d)
     table.insert(dispatched, d)
+    if d.dsp == "group.toggle" then
+      local w = find(d.arg.window)
+      local g = setmetatable({ members = {} }, Group)
+      g:add(w)
+    end
+  end,
+  get_window = find,
+  timer = function(fn)
+    table.insert(timers, fn)
   end,
   get_active_window = function()
     return active
@@ -78,7 +110,7 @@ hl = {
   window_rule = function() end,
   workspace_rule = function() end,
   dsp = setmetatable({
-    group = { next = dsp("group.next"), prev = dsp("group.prev") },
+    group = { next = dsp("group.next"), prev = dsp("group.prev"), toggle = dsp("group.toggle") },
     window = setmetatable({}, { __index = function(_, k) return dsp("window." .. k) end }),
   }, { __index = function(_, k) return dsp(k) end }),
 }
@@ -90,24 +122,66 @@ end
 
 require("dofus")
 
-local group = { members = {} }
-function group:add(w)
-  table.insert(self.members, w)
-  w.group = self
+local function run_timers()
+  local pending = timers
+  timers = {}
+  for _, fn in ipairs(pending) do
+    fn()
+  end
 end
-local function client(title, pid)
-  local w = { class = "Dofus.x64", title = title, pid = pid, address = "0x" .. pid, at = { 0, 0 }, size = { 800, 600 }, monitor = { name = "DP-1" } }
+local function window(class, title, pid, ws)
+  local w = { class = class, title = title, pid = pid, address = "0x" .. pid, at = { 0, 0 }, size = { 800, 600 },
+    monitor = { name = "DP-1" }, workspace = ws and { name = ws } or nil }
   table.insert(windows, w)
   return w
 end
+local function client(title, pid, ws)
+  return window("Dofus.x64", title, pid, ws or "dofus")
+end
+local function titles(g)
+  local out = {}
+  for _, m in ipairs(g.members) do
+    out[#out + 1] = m.title
+  end
+  return table.concat(out, ",")
+end
 
-local one = client("Dofus One", 101)
-one.group = group
-table.insert(group.members, one)
-emit("window.open", one)
 local three = client("Dofus Three", 103)
 emit("window.open", three)
-assert(three.group == group, "a later client joins the group")
+assert(three.group == nil, "a lone client stays ungrouped")
+local one = client("Dofus One", 101)
+emit("window.open", one)
+local group = one.group
+assert(group and three.group == group, "the second client seeds the group")
+assert(titles(group) == "Dofus One,Dofus Three", "seeded in team order: " .. titles(group))
+
+local two = client("Dofus Two", 102)
+emit("window.open", two)
+assert(titles(group) == "Dofus One,Dofus Two,Dofus Three", "a joiner takes its team position: " .. titles(group))
+
+local stranger = client("Dofus", 109)
+emit("window.open", stranger)
+assert(titles(group):find("Dofus,") == nil and group.members[#group.members] == stranger, "an unnamed client goes last")
+
+local late = client("Dofus Late", 110)
+late.workspace = nil
+emit("window.open", late)
+assert(late.group == nil, "a client not yet placed waits")
+late.workspace = { name = "dofus" }
+run_timers()
+assert(late.group == group, "and joins once it is placed")
+
+local elsewhere = client("Dofus Away", 111, "other")
+emit("window.open", elsewhere)
+run_timers()
+assert(elsewhere.group == nil, "a client on another workspace stays out")
+
+local shell = window("kitty", "zsh", 200, "dofus")
+group:add(shell)
+emit("window.open", shell)
+assert(shell.group == group, "no group change inside the event")
+run_timers()
+assert(shell.group == nil and two.group == group, "a foreign window leaves the clients' group a tick later")
 
 active = three
 emit("window.active", three)
@@ -115,7 +189,7 @@ assert(executed[#executed]:find("103"), "focus makes the client audible")
 
 binds["F2"]()
 local focus = dispatched[#dispatched]
-assert(focus.dsp == "focus" and focus.arg.window:find("Three"), "F2 reaches the second present member")
+assert(focus.dsp == "focus" and focus.arg.window:find("Two"), "F2 reaches the second present member")
 
 active = { class = "kitty", title = "zsh" }
 binds["F1"]()

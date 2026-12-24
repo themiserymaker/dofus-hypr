@@ -1,5 +1,5 @@
--- Window rules: clients on the Dofus workspace as one group that keeps
--- rendering behind the front tab; the launcher's overlay, the browser and the
+-- Window rules: clients on the Dofus workspace, rendering behind the front
+-- tab (team.lua groups them); the launcher's overlay, the browser and the
 -- hunt beside them.
 local common = require("dofus.common")
 local settings = require("dofus.settings")
@@ -9,7 +9,6 @@ local ws = "name:" .. settings.workspace
 hl.window_rule({
   match = { initial_class = common.CLASS },
   workspace = ws,
-  group = "set always",
   content = "game",
   opacity = "1.0 override",
   no_anim = true,

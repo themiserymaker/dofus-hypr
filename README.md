@@ -13,7 +13,9 @@ nothing acts without you pressing a key.
 
 ## What it does
 
-- **One group.** Clients open on a `dofus` workspace as one tab group. A
+- **One group.** Clients open on a `dofus` workspace as one tab group, in
+  team order: the second client seeds it and later ones join at their
+  character's place, wherever focus is. Other windows stay out of it. A
   patched Hyprland keeps the hidden tabs rendering, so clients behind the
   front one keep running.
 - **Names.** Arm launch naming, start the team from the Ankama Launcher, and
