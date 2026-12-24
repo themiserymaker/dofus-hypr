@@ -52,11 +52,12 @@ Singleton {
     // the singleton's own context (services/ -> ../assets), so callers in
     // modules/common/ or modules/bar/ cannot accidentally resolve a relative
     // path against their own directory.
-    // Icons are not shipped (they are Ankama's art): DOFUS_CLASS_ICONS names a
-    // directory of <key>.png files, and without one no icon is drawn.
+    // DOFUS_CLASS_ICONS names a directory of <key>.png files; without it, the
+    // ones bundled in assets/classes.
     readonly property string iconDir: Quickshell.env("DOFUS_CLASS_ICONS") ?? ""
+    readonly property url bundled: Qt.resolvedUrl("../assets/classes")
     function iconFor(key) {
-        if (!root.has(key) || root.iconDir === "") return "";
-        return "file://" + root.iconDir + "/" + key + ".png";
+        if (!root.has(key)) return "";
+        return (root.iconDir !== "" ? "file://" + root.iconDir : root.bundled) + "/" + key + ".png";
     }
 }

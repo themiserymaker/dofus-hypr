@@ -304,8 +304,9 @@ in
       };
       classIcons = mkOption {
         type = types.nullOr types.path;
-        default = null;
-        description = "Directory of <class>.png emblems (feca.png, iop.png, …). Not shipped: they are Ankama's art.";
+        default = "${self}/quickshell/assets/classes";
+        defaultText = lib.literalExpression ''"''${dofus-hypr}/quickshell/assets/classes"'';
+        description = "Directory of <class>.png emblems (feca.png, iop.png, …); the bundled ones by default, null for none.";
       };
     };
 

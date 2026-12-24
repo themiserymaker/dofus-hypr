@@ -31,8 +31,9 @@ nothing acts without you pressing a key.
 - **Companions.** Ganymède opens with the first client and closes with the
   last, and remembers where you left it. A treasure hunt helper
   (`dofus-hunt`, DofusDB) and a Dofus browser sit one key away.
-- **Panels.** A team manager and a class assigner (Quickshell), and a waybar
-  module for the team.
+- **Panels.** A team manager and a class assigner (Quickshell) with the class
+  emblems (`quickshell/assets/classes`, `panels.classIcons`; the emblems are
+  Ankama's work, see the NOTICE there), and a waybar module for the team.
 - **Launch wrapper.** `dofus-launch-env` for NVIDIA (hidden clients stall
   without it), no core dumps, and a warning before the OOM killer would take
   every client at once.
