@@ -366,6 +366,9 @@ in
       ganymede
     ];
 
+    # Guide links and the login redirect. Only used with xdg.mimeApps.enable.
+    xdg.mimeApps.defaultApplications."x-scheme-handler/ganymede" = "ganymede.desktop";
+
     xdg.configFile = {
       "hypr/dofus" = {
         source = "${self}/lua/dofus";
