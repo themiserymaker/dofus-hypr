@@ -63,12 +63,13 @@ rec {
     pkgs.libnotify
   ];
 
-  ganymede = shell "ganymede" ./scripts/ganymede.sh [
-    pkgs.curl
-    pkgs.gawk
+  ganymede = pkgs.callPackage ./ganymede/package.nix { };
+
+  update-ganymede = shell "update-ganymede" ./scripts/update-ganymede.sh [
     pkgs.coreutils
-    pkgs.libnotify
-    pkgs.appimage-run
+    pkgs.curl
+    pkgs.jq
+    pkgs.openssl
   ];
 
   ankama-memwatch = shell "ankama-memwatch" ./scripts/ankama-memwatch.sh [
@@ -81,6 +82,5 @@ rec {
   dofus-launch-env = shell "dofus-launch-env" ./scripts/launch-env.sh [
     pkgs.coreutils
     ankama-memwatch
-    ganymede
   ];
 }

@@ -101,7 +101,7 @@ hl.on("window.open", function(w)
   if M.is_main(w) then
     restore(w)
   elseif settings.ganymede.follow_clients and common.is_client(w) and client_count() == 1 and not find_main() then
-    hl.exec_cmd(settings.bin.ganymede .. " run")
+    hl.exec_cmd(settings.bin.ganymede)
   end
 end)
 

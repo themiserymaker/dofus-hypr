@@ -29,7 +29,8 @@ nothing acts without you pressing a key.
   perceptual hash and focuses that character's client. It only focuses. It
   can also hide Ganymède during fights.
 - **Companions.** Ganymède opens with the first client and closes with the
-  last, and remembers where you left it. A treasure hunt helper
+  last, and remembers where you left it. The flake installs it; a daily
+  workflow pins new releases. A treasure hunt helper
   (`dofus-hunt`, DofusDB) and a Dofus browser sit one key away.
 - **Panels.** A team manager and a class assigner (Quickshell) with the class
   emblems (`quickshell/assets/classes`, `panels.classIcons`; the emblems are
