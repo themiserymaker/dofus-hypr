@@ -32,6 +32,7 @@ Singleton {
         { key: "huppermage",   name: "Huppermage" },
         { key: "ouginak",      name: "Ouginak" },
         { key: "forgelance",   name: "Forgelance" }
+        { key: "bellaphone",   name: "Bellaphone" }
     ]
 
     // The keys only, e.g. for a picker model; "" (no class) is prepended by callers.
