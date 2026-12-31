@@ -32,6 +32,7 @@ let
     "huppermage"
     "ouginak"
     "forgelance"
+    "bellaphone"
   ];
 
   app = types.submodule {
