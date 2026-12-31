@@ -31,7 +31,7 @@ Singleton {
         { key: "eliotrope",    name: "Eliotrope" },
         { key: "huppermage",   name: "Huppermage" },
         { key: "ouginak",      name: "Ouginak" },
-        { key: "forgelance",   name: "Forgelance" }
+        { key: "forgelance",   name: "Forgelance" },
         { key: "bellaphone",   name: "Bellaphone" }
     ]
 
