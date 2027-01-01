@@ -30,6 +30,7 @@ rec {
       [
         pkgs.grim
         pkgs.slurp
+        pkgs.zenity
         hyprland
       ];
 

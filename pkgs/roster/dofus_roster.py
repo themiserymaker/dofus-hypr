@@ -1,7 +1,7 @@
 """Waybar module for the Dofus team.
 
     dofus-roster              stream waybar JSON lines
-    dofus-roster calibrate    pick the turn popup's name region
+    dofus-roster calibrate    pick the turn popup's name region (asks first)
     dofus-roster learn        record the focused character's turn hash
     dofus-roster toggle       start or stop the turn detector
 
@@ -105,7 +105,7 @@ class Roster:
         lines += [
             "",
             f"Turn swap {'on' if running else 'off'}",
-            "Left click: pick the name region",
+            "Left click: pick the name region (asks first)",
             "Right click: learn the focused character",
             "Middle click: turn swap on/off",
         ]
@@ -163,7 +163,7 @@ def main(argv):
         if not name:
             notify("Nothing to learn", "Focus a named Dofus client while its turn popup shows")
             return
-        detached(["sh", "-c", f'dofus-swap learn "$1" && notify-send -a Dofus "Learned $1" || notify-send -a Dofus -u critical "Learning failed" "$1: see swap.log"', "_", name])
+        detached(["sh", "-c", f'dofus-swap learn "$1" && notify-send -a Dofus "Learned $1" || [ $? = 3 ] || notify-send -a Dofus -u critical "Learning failed" "$1: see swap.log"', "_", name])
     elif cmd == "toggle":
         if detector_running():
             subprocess.run(["pkill", "-f", DETECTOR], check=False)

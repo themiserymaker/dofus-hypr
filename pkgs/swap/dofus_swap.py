@@ -15,7 +15,7 @@ Workflow:
     dofus-swap run                          # detector
 """
 
-import argparse, io, json, os, re, subprocess, sys, time
+import argparse, io, json, os, re, shutil, signal, subprocess, sys, time
 from pathlib import Path
 import imagehash
 from PIL import Image
@@ -28,6 +28,8 @@ CFG = Path(os.environ.get("DOFUS_SWAP_CONFIG") or (STATE_DIR / "swap.json"))
 LEGACY_CFG = Path.home() / ".config/dofus-swap.json"
 # The team store: the roster comes from the selected team, re-read live.
 TEAM_FILE = Path(os.environ.get("DOFUS_TEAM_FILE") or (STATE_DIR / "team.json"))
+# Debug grabs and captured samples.
+OUT = Path("/tmp/dofus-swap")
 POLL = 0.5
 IDLE_POLL = 1.5  # slower tick when no Dofus window is focused
 DOFUS_CLASS = "Dofus.x64"
@@ -42,6 +44,10 @@ STABLE_MAX = 4  # two learn grabs must be within this hamming distance
 FIGHT_HASH_MAX = 12  # max phash hamming distance for a fight-marker match
 FIGHT_CONFIRM = 2  # consecutive matching ticks required before acting
 MARK_TRIES = 15  # grab pairs `mark` tries before giving up on a steady frame
+
+
+def log(text):
+    print(f"[{time.strftime('%H:%M:%S')}] {text}", flush=True)
 
 
 def shot(region):
@@ -140,8 +146,16 @@ def discover(filter_names=None):
     return out
 
 
+def cancelled():
+    """Leave on the user's no. Its own status, so callers don't report a failure."""
+    print("Cancelled, nothing changed.")
+    sys.exit(3)
+
+
 def pick_region():
     raw = subprocess.run(["slurp"], capture_output=True, text=True).stdout.strip()
+    if not raw:
+        cancelled()
     pos, dim = raw.split()
     x, y = map(int, pos.split(","))
     w, h = map(int, dim.split("x"))
@@ -173,6 +187,53 @@ def save_cfg(data):
     CFG.write_text(json.dumps(data, indent=2))
 
 
+def confirm(question):
+    """Ask before replacing turn-swap calibration: on the terminal, or in a
+    dialog when started from a bar or a key. Anything but a yes is a no."""
+    if sys.stdin.isatty():
+        try:
+            return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
+        except EOFError:
+            return False
+    try:
+        return (
+            subprocess.run(
+                [
+                    "zenity",
+                    "--question",
+                    "--default-cancel",
+                    "--title=Dofus turn swap",
+                    f"--text={question}",
+                ],
+                stdin=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            ).returncode
+            == 0
+        )
+    except FileNotFoundError:
+        return False
+
+
+def require_yes(args, question):
+    if not args.yes and not confirm(question):
+        cancelled()
+
+
+def fight_refs(cfg):
+    """{kind: (region, hash)} for both markers, or {} when hiding is switched
+    off or a marker is missing: a start without an end would hide the guide
+    with no way to bring it back."""
+    if cfg.get("fight_off"):
+        return {}
+    out = {}
+    for kind, marker in cfg.get("fight", {}).items():
+        try:
+            out[kind] = (marker["region"], imagehash.hex_to_hash(marker["hash"]))
+        except Exception:
+            pass
+    return out if {"start", "end"} <= out.keys() else {}
+
+
 def require_region(cfg):
     if "region" not in cfg:
         sys.exit(f"No region. Run: {sys.argv[0]} calibrate")
@@ -180,18 +241,26 @@ def require_region(cfg):
 
 
 def cmd_calibrate(args):
-    print("Drag rectangle TIGHTLY around just the name pill (e.g. just 'Iop').")
-    cfg = load_cfg()
-    old = cfg.get("region")
-    cfg["region"] = pick_region()
-    save_cfg(cfg)
-    print(f"Saved region={cfg['region']}")
-    if old and old != cfg["region"] and cfg.get("hashes"):
-        print(
-            f"WARNING: region changed (was {old}). Existing hashes "
-            f"({list(cfg['hashes'])}) are now stale — re-run "
-            f"`{sys.argv[0]} learn <Name>` for every character."
+    learned = load_cfg().get("hashes", {})
+    if learned:
+        require_yes(
+            args,
+            f"Pick a new name region? The {len(learned)} learned characters "
+            "must all be learned again.",
         )
+    print("Drag rectangle TIGHTLY around just the name pill (e.g. just 'Iop').")
+    region = pick_region()
+    cfg = load_cfg()
+    if region != cfg.get("region") and cfg.get("hashes"):
+        # Hashes of other pixels match nothing; keep them only as a backup.
+        backup = CFG.with_suffix(".json.bak")
+        CFG.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(CFG if CFG.exists() else LEGACY_CFG, backup)
+        cfg["hashes"] = {}
+        print(f"Cleared the learned hashes; the old calibration is in {backup}")
+    cfg["region"] = region
+    save_cfg(cfg)
+    print(f"Saved region={region}")
 
 
 def cmd_learn(args):
@@ -209,6 +278,10 @@ def cmd_learn(args):
     if (h0 - h1) > STABLE_MAX:
         sys.exit(f"Frame not steady (Δ={h0 - h1}). Capture at popup peak; retry.")
     h = str(h0)
+    # Asked after the grab: the popup may be gone by the time it is answered.
+    if args.name.lower() in cfg.get("hashes", {}):
+        require_yes(args, f"{args.name} is already learned. Replace it?")
+        cfg = load_cfg()
     cfg.setdefault("hashes", {})[args.name.lower()] = h
     save_cfg(cfg)
     out = Path("/tmp/dofus-swap")
@@ -249,6 +322,13 @@ def cmd_mark(args):
     img.save(out / f"mark_{kind}.png")
     print(f"Saved fight {kind} marker: region={region} hash={h0}")
     print(f"Sample saved: {out}/mark_{kind}.png")
+    other = "end" if kind == "start" else "start"
+    if other not in cfg["fight"]:
+        print(f"Now mark the fight {other}: nothing is hidden until both are set.")
+    elif cfg.get("fight_off"):
+        print("Both markers set, but hiding in fights is switched off.")
+    else:
+        print("Both markers set.")
 
 
 def cmd_unmark(args):
@@ -261,6 +341,31 @@ def cmd_unmark(args):
         fight.pop(args.kind, None)
         print(f"Cleared fight {args.kind} marker.")
     save_cfg(cfg)
+
+
+def cmd_fight(args):
+    """Switch hiding on or off without losing the markers."""
+    cfg = load_cfg()
+    on = args.state == "on" or (args.state == "toggle" and bool(cfg.get("fight_off")))
+    cfg["fight_off"] = not on
+    save_cfg(cfg)
+    missing = [k for k in ("start", "end") if k not in cfg.get("fight", {})]
+    note = f" (still to mark: {', '.join(missing)})" if on and missing else ""
+    print(f"Hide Ganymède in fights: {'on' if on else 'off'}{note}")
+
+
+def cmd_check(args):
+    """Compare the screen with both fight markers, as the detector would."""
+    cfg = load_cfg()
+    for kind in ("start", "end"):
+        marker = cfg.get("fight", {}).get(kind)
+        if not marker:
+            print(f"Fight {kind}: not marked")
+            continue
+        d = phash(shot(marker["region"])) - imagehash.hex_to_hash(marker["hash"])
+        seen = "on screen" if d <= FIGHT_HASH_MAX else "not on screen"
+        print(f"Fight {kind}: {seen} (distance {d}, limit {FIGHT_HASH_MAX})")
+    print(f"Hide Ganymède in fights: {'off' if cfg.get('fight_off') else 'on'}")
 
 
 def cmd_learned(args):
@@ -300,20 +405,62 @@ def cmd_inspect(args):
         print(f"fight {kind}: d={d}  saved: {out}/inspect_fight_{kind}.png")
 
 
+class FightWatch:
+    """Hides Ganymède when the start marker appears and shows it again at the
+    end marker. All clients are in the same fight, so there is one state."""
+
+    def __init__(self, debug=False):
+        self.refs = {}
+        self.streak = {"start": 0, "end": 0}
+        self.in_fight = False
+        # Only a guide this run hid is shown again.
+        self.auto_hidden = False
+        self.debug = debug
+
+    def reload(self, cfg):
+        """Take up markers changed while running. Without them (cleared or
+        switched off mid-fight) no end would be seen, so show the guide now."""
+        self.refs = fight_refs(cfg)
+        if not self.refs:
+            self.streak = {"start": 0, "end": 0}
+            self.release()
+
+    def release(self):
+        self.in_fight = False
+        if self.auto_hidden:
+            ganymede_set_hidden(False)
+            self.auto_hidden = False
+
+    def tick(self):
+        for kind, (region, ref) in self.refs.items():
+            d = phash(shot(region)) - ref
+            self.streak[kind] = self.streak[kind] + 1 if d <= FIGHT_HASH_MAX else 0
+            if self.debug:
+                log(f"fight {kind} d={d} streak={self.streak[kind]}")
+            # Act once per appearance of a marker, on its confirming tick.
+            if self.streak[kind] != FIGHT_CONFIRM:
+                continue
+            if kind == "start":
+                # Also when a fight is still open: its end screen was closed
+                # too fast to be seen, and this is the next one.
+                self.in_fight = True
+                if ganymede_visible():
+                    ganymede_set_hidden(True)
+                    self.auto_hidden = True
+                log(f"fight start -> hide (auto_hidden={self.auto_hidden})")
+            elif self.in_fight:
+                self.release()
+                log("fight end -> show")
+
+
 def cmd_run(args):
     cfg = load_cfg()
-    region = require_region(cfg)
-    if not cfg.get("hashes"):
+    can_swap = "region" in cfg and cfg.get("hashes")
+    if not can_swap and (args.no_fight or not fight_refs(cfg)):
+        require_region(cfg)
         sys.exit(f"No learned hashes. Run: {sys.argv[0]} learn <Name> per character.")
-
-    # Reference hashes, re-read each rescan so a `learn` while the detector is
-    # running takes effect without a restart (they used to be frozen at startup,
-    # so a re-learned character kept missing until the loop was restarted).
-    def load_refs():
-        raw = load_cfg().get("hashes", {})
-        return {n: imagehash.hex_to_hash(v) for n, v in raw.items()}
-
-    refs = load_refs()
+    if not can_swap:
+        print("Turn swap not calibrated: only watching the fight markers.")
 
     # Explicit --characters overrides the SoT; otherwise the roster is the
     # active team from team.json, re-read each rescan so live edits apply.
@@ -325,102 +472,77 @@ def cmd_run(args):
         names = load_roster()
         return set(names) if names else None
 
-    roster = current_roster()
-    windows = discover(roster)
+    windows = discover(current_roster())
     if not windows:
         print(
             f"No Dofus windows yet — waiting (rescan every {RESCAN_S:.0f}s).",
             flush=True,
         )
     else:
-        active = [n for n in refs if n in windows]
-        print(
-            f"Refs={list(refs)}  Windows={list(windows)}  Active={active}", flush=True
-        )
+        print(f"Refs={list(cfg.get('hashes', {}))}  Windows={list(windows)}", flush=True)
 
-    last = None
+    if args.debug:
+        OUT.mkdir(exist_ok=True)
+
+    # The menu stops the detector with SIGTERM; leave the loop normally so a
+    # guide hidden for the current fight comes back.
+    def stop(*_):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, stop)
+    fight = FightWatch(args.debug)
+    try:
+        watch(args, current_roster, fight)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        fight.release()
+
+
+def watch(args, current_roster, fight):
+    region, refs, windows = None, {}, {}
     last_swap = 0.0
     next_rescan = 0.0
-    debug_dir = Path("/tmp/dofus-swap")
-    if args.debug:
-        debug_dir.mkdir(exist_ok=True)
-
-    # Fight detection: one global state machine (all 8 clients are the same
-    # fight), edge-triggered one-shot actions, never a toggle. `fight_refs`
-    # is re-read every RESCAN_S alongside the roster/hashes, so a `mark` made
-    # while this loop runs applies live.
-    def load_fight_refs():
-        raw = load_cfg().get("fight", {})
-        out = {}
-        for kind, marker in raw.items():
-            try:
-                out[kind] = (marker["region"], imagehash.hex_to_hash(marker["hash"]))
-            except Exception:
-                pass
-        # Both or nothing: a start without an end would hide the guide with
-        # no way to bring it back.
-        return out if {"start", "end"} <= out.keys() else {}
-
-    fight_refs = load_fight_refs() if not args.no_fight else {}
-    in_fight = False
-    auto_hidden = False
-    fight_streak = {"start": 0, "end": 0}
-
     while True:
         try:
             now = time.time()
             if now >= next_rescan:
-                roster = current_roster()  # pick up live team edits from the UI
-                windows = discover(roster)
-                refs = load_refs()  # pick up characters (re-)learned since startup
+                # Everything is re-read, so team edits, `learn`, `calibrate`
+                # and `mark` take effect without a restart.
+                windows = discover(current_roster())
+                cfg = load_cfg()
+                region = cfg.get("region")
+                refs = {
+                    n: imagehash.hex_to_hash(v)
+                    for n, v in cfg.get("hashes", {}).items()
+                }
                 if not args.no_fight:
-                    fight_refs = load_fight_refs()  # pick up a live `mark`
+                    fight.reload(cfg)
                 next_rescan = now + RESCAN_S
 
             if not active_is_dofus():
                 if args.debug:
-                    print(f"[{time.strftime('%H:%M:%S')}] idle (no Dofus focused)")
+                    log("idle (no Dofus focused)")
                 time.sleep(IDLE_POLL)
                 continue
 
-            # Checked every tick a Dofus window is focused, ahead of the
-            # pill's own brightness/early-continue checks below, so a dark
-            # or empty pill region never skips fight detection.
-            if fight_refs:
-                for kind, (marker_region, ref_hash) in fight_refs.items():
-                    d = phash(shot(marker_region)) - ref_hash
-                    matched = d <= FIGHT_HASH_MAX
-                    fight_streak[kind] = fight_streak[kind] + 1 if matched else 0
-                    if args.debug:
-                        print(
-                            f"[{time.strftime('%H:%M:%S')}] fight {kind} d={d} streak={fight_streak[kind]}"
-                        )
-                    confirmed = fight_streak[kind] >= FIGHT_CONFIRM
-                    if kind == "start" and confirmed and not in_fight:
-                        in_fight = True
-                        # Only a guide this run hid is shown again at the end.
-                        auto_hidden = ganymede_visible()
-                        if auto_hidden:
-                            ganymede_set_hidden(True)
-                        print(
-                            f"[{time.strftime('%H:%M:%S')}] fight start -> hide (auto_hidden={auto_hidden})"
-                        )
-                    elif kind == "end" and confirmed and in_fight:
-                        in_fight = False
-                        if auto_hidden:
-                            ganymede_set_hidden(False)
-                            auto_hidden = False
-                        print(f"[{time.strftime('%H:%M:%S')}] fight end -> show")
+            # Ahead of the pill's own checks below, so a dark or empty pill
+            # region never skips fight detection.
+            fight.tick()
+
+            if not region or not refs:
+                time.sleep(POLL)
+                continue
 
             img = shot(region)
             bright = avg_brightness(img)
 
             if args.debug:
-                img.save(debug_dir / "last.png")
+                img.save(OUT / "last.png")
 
             if bright < MIN_BRIGHTNESS:
                 if args.debug:
-                    print(f"[{time.strftime('%H:%M:%S')}] dark avg={bright:.1f}")
+                    log(f"dark avg={bright:.1f}")
                 time.sleep(POLL)
                 continue
 
@@ -430,9 +552,7 @@ def cmd_run(args):
             second_d = scored[1][1] if len(scored) > 1 else 999  # runner-up gap
             if args.debug:
                 top = ", ".join(f"{n}={d}" for n, d in scored[:3])
-                print(
-                    f"[{time.strftime('%H:%M:%S')}] avg={bright:5.1f} {top}", flush=True
-                )
+                log(f"avg={bright:5.1f} {top}")
 
             if (
                 best_d <= HASH_MAX
@@ -440,14 +560,12 @@ def cmd_run(args):
                 and best_name in windows
                 and (now - last_swap) >= DEBOUNCE_S
             ):
-                print(f"[{time.strftime('%H:%M:%S')}] -> {best_name} (d={best_d})")
+                log(f"-> {best_name} (d={best_d})")
                 if not args.dry_run:
                     focus_title(windows[best_name])
                 last_swap = now
 
             time.sleep(POLL)
-        except KeyboardInterrupt:
-            return
         except Exception as e:
             print(f"err: {e}", file=sys.stderr)
             time.sleep(1)
@@ -472,16 +590,21 @@ FIGHT DETECTION (optional, hides/shows Ganymède for the length of a fight):
   dofus-swap mark start    # slurp around the green "CHOOSE CHALLENGES" button
   dofus-swap mark end      # slurp around the purple "Fight Over" banner
   dofus-swap unmark start|end|all
-       Also bound to SUPER+d f s/e/c. One-shot edge-triggered: a fight start
-       hides Ganymède only if it was visible, and a fight end shows it back
-       only if THIS run hid it. --no-fight disables the check.
+  dofus-swap check         # is a marker on screen right now?
+  dofus-swap fight on|off|toggle   # switch hiding, keep the markers
+       Also bound to SUPER+d f s/e/c/i/t. One-shot edge-triggered: a fight
+       start hides Ganymède only if it was visible, and a fight end (or
+       stopping the detector) shows it back only if THIS run hid it.
+       Works without steps 1 and 2. --no-fight disables it for one run.
 
 OTHER:
   dofus-swap list                 # show Dofus windows seen by hyprctl
 
 NOTES:
-  * Re-running calibrate with a different region INVALIDATES all learned
-    hashes (different pixels = different phash). Re-learn every char.
+  * Re-running calibrate with a different region CLEARS all learned hashes
+    (different pixels = different phash). Re-learn every char. It asks first,
+    as does re-learning a character; --yes skips the question. The previous
+    calibration is kept as swap.json.bak.
   * Same applies if game resolution / scaling changes.
   * Config lives at $XDG_STATE_HOME/dofus-hypr/swap.json
   * Debug grabs go to /tmp/dofus-swap/
@@ -499,12 +622,16 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
+    yes = argparse.ArgumentParser(add_help=False)
+    yes.add_argument("--yes", action="store_true", help="Replace without asking.")
     sub.add_parser(
         "calibrate",
-        help="Pick popup name region with slurp (invalidates learned hashes).",
+        parents=[yes],
+        help="Pick popup name region with slurp (clears learned hashes; asks first).",
     )
     pl = sub.add_parser(
         "learn",
+        parents=[yes],
         help="Capture reference hash for one character (popup must be visible).",
     )
     pl.add_argument("name", help="Character name, e.g. Iop.")
@@ -539,6 +666,9 @@ def main():
     pm.add_argument("kind", choices=["start", "end"])
     pu = sub.add_parser("unmark", help="Clear a fight marker.")
     pu.add_argument("kind", choices=["start", "end", "all"])
+    pf = sub.add_parser("fight", help="Switch hiding Ganymède in fights.")
+    pf.add_argument("state", choices=["on", "off", "toggle"])
+    sub.add_parser("check", help="Compare the screen with the fight markers.")
     args = ap.parse_args()
     {
         "calibrate": cmd_calibrate,
@@ -549,6 +679,8 @@ def main():
         "run": cmd_run,
         "mark": cmd_mark,
         "unmark": cmd_unmark,
+        "fight": cmd_fight,
+        "check": cmd_check,
     }[args.cmd](args)
 
 

@@ -317,8 +317,8 @@ in
       description = ''
         A waybar custom module showing the team, the focused client and which
         turn hashes are learned. Clicks: left picks the name region, right
-        learns the focused character, middle turns the swap on or off. Use it
-        as `"custom/dofus" = config.programs.dofus-hypr.waybarModule;`.
+        learns the focused character (both ask before replacing anything),
+        middle turns the swap on or off. Use it as `"custom/dofus" = config.programs.dofus-hypr.waybarModule;`.
       '';
     };
 

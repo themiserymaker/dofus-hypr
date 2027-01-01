@@ -32,6 +32,7 @@ end
 
 local handlers, binds, submaps, executed, dispatched = {}, {}, {}, {}, {}
 local windows, timers = {}, {}
+local menus, menu = {}, nil
 local active
 
 -- Groups as Hyprland's Lua objects: members in tab order, add at an index.
@@ -68,11 +69,18 @@ hl = {
   end,
   bind = function(key, fn, opts)
     binds[key] = fn
+    if menu then
+      menus[menu][key] = fn
+    end
     return { set_enabled = function() end }
   end,
   define_submap = function(name, _, fn)
     submaps[name] = true
+    menus[name] = {}
+    local outer = menu
+    menu = name
     fn()
+    menu = outer
   end,
   exec_cmd = function(cmd)
     table.insert(executed, cmd)
@@ -196,6 +204,20 @@ binds["F1"]()
 assert(dispatched[#dispatched].dsp == "send_shortcut", "keys pass through off a client")
 
 assert(submaps.dofus and submaps["dofus-f"], "the leader menu and its fight submenu exist")
+for _, key in ipairs({ "s", "e", "i", "t", "c" }) do
+  assert(menus["dofus-f"][key], "the fight submenu has " .. key)
+end
+menus["dofus-f"].s()
+assert(executed[#executed]:find("mark start", 1, true), "f s marks the fight start")
+for name, keys in pairs(menus) do
+  local before = #executed
+  for key, fn in pairs(keys) do
+    fn()
+  end
+  for i = before + 1, #executed do
+    assert(not executed[i]:find("calibrate") and not executed[i]:find(" learn"), name .. " never touches turn calibration")
+  end
+end
 assert(require("dofus.common").main() == "Two", "main comes from the team state")
 
 os.execute("rm -rf " .. state)

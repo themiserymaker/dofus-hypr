@@ -54,6 +54,14 @@ hl.window_rule({
   no_initial_focus = true,
 })
 
+-- dofus-swap's question before it replaces turn calibration.
+hl.window_rule({
+  match = { class = "(?i).*zenity", title = "Dofus turn swap" },
+  float = true,
+  center = true,
+  group = "barred",
+})
+
 if settings.monitor then
   hl.workspace_rule({ workspace = ws, monitor = settings.monitor })
 end

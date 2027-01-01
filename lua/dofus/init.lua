@@ -83,10 +83,14 @@ if settings.copy_settings then
   end)
 end
 if settings.swap.enable then
+  -- Picking the name region and learning characters stay out of the menu: a
+  -- stray key must not cost the turn calibration.
   binds.leader("s", "Turn swap on/off", swap.toggle)
   binds.leader("f", "Fight markers", nil, {
     { key = "s", desc = "Mark fight start (Choose Challenges)", action = function() swap.mark("start") end },
     { key = "e", desc = "Mark fight end (Fight Over)", action = function() swap.mark("end") end },
+    { key = "i", desc = "Check the markers against the screen", action = swap.check },
+    { key = "t", desc = "Hide Ganymède in fights on/off", action = swap.toggle_fight },
     { key = "c", desc = "Clear fight markers", action = swap.unmark },
   })
 end

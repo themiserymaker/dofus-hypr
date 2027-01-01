@@ -27,7 +27,7 @@ nothing acts without you pressing a key.
 - **Audio.** Only the focused client is heard.
 - **Turn swap.** `dofus-swap` recognises the "current actor" popup by a
   perceptual hash and focuses that character's client. It only focuses. It
-  can also hide Ganymède during fights.
+  can also hide Ganymède during fights (see below).
 - **Companions.** Ganymède opens with the first client and closes with the
   last, and remembers where you left it. The flake installs it; a daily
   workflow pins new releases. A treasure hunt helper
@@ -77,7 +77,7 @@ Start the launcher through `dofus-launch-env`.
 |---|---|
 | F1–F8 | focus team member 1–8 |
 | F22, F24 / F23 | next / previous member |
-| Super+d | Dofus menu: launch naming (`d`), launcher (`a`), browser (`b`), team manager (`t`), classes (`l`), Ganymède (`g`), hunt (`h`), turn swap (`s`), fight markers (`f`), settings copy (`p`), close client (`;`) |
+| Super+d | Dofus menu: launch naming (`d`), launcher (`a`), browser (`b`), team manager (`t`), classes (`l`), Ganymède (`g`), hunt (`h`), turn swap (`s`), fight markers (`f`, then `s` start, `e` end, `i` check, `t` on/off, `c` clear), settings copy (`p`), close client (`;`) |
 
 All of them are options under `programs.dofus-hypr.binds`.
 
@@ -88,6 +88,25 @@ All of them are options under `programs.dofus-hypr.binds`.
 2. Learn each character while its popup shows: focus its client and right
    click the module, or `dofus-swap learn <name>`.
 3. Turn it on: middle click, `Super+d s`, or `dofus-swap run`.
+
+Picking a new region clears every learned character, so it asks first, as does
+learning a character again. Neither is in the menu.
+
+### Hide Ganymède in fights
+
+The detector compares two screen regions with pictures of them you took once
+(a perceptual hash, no text recognition):
+
+1. In the placement phase, `Super+d f s` and drag a tight box around the
+   "Choose Challenges" button. Ganymède hides when it appears.
+2. On the end screen, `Super+d f e` and box the "Fight Over" banner. Ganymède
+   comes back when it appears.
+3. `Super+d f i` while either is showing tells whether it is recognised.
+
+It runs inside the turn detector, so turn that on (`Super+d s`); the name
+region and learned characters are not needed for it. `Super+d f t` switches
+the hiding off and on and keeps the markers. Mark both again after changing
+resolution or UI scale.
 
 ### Team state
 
@@ -104,4 +123,5 @@ keys and menu entries.
 ## Checks
 
 `nix flake check` runs the Lua module under a stub Hyprland and the waybar
-module against a fake `hyprctl`.
+module against a fake `hyprctl`, and the detector's fight handling against
+scripted frames.
