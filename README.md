@@ -108,6 +108,20 @@ region and learned characters are not needed for it. `Super+d f t` switches
 the hiding off and on and keeps the markers. Mark both again after changing
 resolution or UI scale.
 
+### Run something at fight start and end
+
+The same markers can start commands of your own, for example to switch a
+keyboard layer:
+
+```nix
+programs.dofus-hypr.swap = {
+  onFightStart = "glove80-layers switch Dofus_Combat --off Dofus_Overworld --if Dofus_Base";
+  onFightEnd = "glove80-layers switch Dofus_Overworld --off Dofus_Combat --if Dofus_Base";
+};
+```
+
+Switching the hiding off (`Super+d f t`) also stops these.
+
 ### Team state
 
 Teams live in `$XDG_STATE_HOME/dofus-hypr/team.json`. Each Home Manager

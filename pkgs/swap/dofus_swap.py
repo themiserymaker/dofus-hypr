@@ -28,6 +28,13 @@ CFG = Path(os.environ.get("DOFUS_SWAP_CONFIG") or (STATE_DIR / "swap.json"))
 LEGACY_CFG = Path.home() / ".config/dofus-swap.json"
 # The team store: the roster comes from the selected team, re-read live.
 TEAM_FILE = Path(os.environ.get("DOFUS_TEAM_FILE") or (STATE_DIR / "team.json"))
+# Commands to run when a fight starts and ends, written by the Home Manager
+# module: {"start": "…", "end": "…"}.
+HOOKS = Path(
+    os.environ.get("DOFUS_FIGHT_HOOKS")
+    or Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
+    / "dofus-hypr/fight-hooks.json"
+)
 # Debug grabs and captured samples.
 OUT = Path("/tmp/dofus-swap")
 POLL = 0.5
@@ -129,6 +136,21 @@ def ganymede_set_hidden(want):
         "require('dofus.ganymede').set_hidden(%s)"
         % ("true" if want else "false"),
     )
+
+
+def run_hook(kind):
+    """Start the user's command for a fight start or end, without waiting:
+    detection goes on while it runs, and its failure is only logged."""
+    try:
+        command = json.loads(HOOKS.read_text()).get(kind)
+    except FileNotFoundError:
+        return
+    except Exception as e:
+        print(f"fight hooks: {e}", file=sys.stderr)
+        return
+    if command:
+        # A hook must not outlive a stuck connection for a whole fight.
+        subprocess.Popen(["timeout", "10", "sh", "-c", command], stdin=subprocess.DEVNULL)
 
 
 def discover(filter_names=None):
@@ -426,6 +448,8 @@ class FightWatch:
             self.release()
 
     def release(self):
+        if self.in_fight:
+            run_hook("end")
         self.in_fight = False
         if self.auto_hidden:
             ganymede_set_hidden(False)
@@ -444,6 +468,7 @@ class FightWatch:
                 # Also when a fight is still open: its end screen was closed
                 # too fast to be seen, and this is the next one.
                 self.in_fight = True
+                run_hook("start")
                 if ganymede_visible():
                     ganymede_set_hidden(True)
                     self.auto_hidden = True

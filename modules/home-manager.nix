@@ -268,10 +268,24 @@ in
       description = "Source of the settings copied to every account.";
     };
 
-    swap.enable = mkOption {
-      type = types.bool;
-      default = true;
-      description = "Menu entries for the turn detector (dofus-swap).";
+    swap = {
+      enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Menu entries for the turn detector (dofus-swap).";
+      };
+      onFightStart = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "glove80-layers switch Dofus_Combat --off Dofus_Overworld --if Dofus_Base";
+        description = "Shell command the detector runs when it sees a fight start. Needs both fight markers.";
+      };
+      onFightEnd = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "glove80-layers switch Dofus_Overworld --off Dofus_Combat --if Dofus_Base";
+        description = "Shell command for the end of a fight, also run when the detector stops or the markers go during one.";
+      };
     };
 
     ganymede.followClients = mkOption {
@@ -374,6 +388,10 @@ in
       "hypr/dofus" = {
         source = "${self}/lua/dofus";
         recursive = true;
+      };
+      "dofus-hypr/fight-hooks.json".text = builtins.toJSON {
+        start = cfg.swap.onFightStart;
+        end = cfg.swap.onFightEnd;
       };
       "hypr/dofus/settings.lua".text = "return " + lib.generators.toLua { } settings + "\n";
     }

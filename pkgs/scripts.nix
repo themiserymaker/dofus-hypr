@@ -31,6 +31,7 @@ rec {
         pkgs.grim
         pkgs.slurp
         pkgs.zenity
+        pkgs.coreutils # timeout, for the fight hooks
         hyprland
       ];
 

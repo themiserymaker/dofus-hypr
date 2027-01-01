@@ -7,6 +7,7 @@ import json
 import random
 import sys
 import tempfile
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -45,6 +46,9 @@ swap.shot = lambda region: {("start", 0): START, ("end", 1): END}.get((screen, r
 swap.ganymede_visible = lambda: guide["visible"]
 swap.ganymede_set_hidden = lambda want: guide.update(visible=not want)
 
+ran = []
+run_hook, swap.run_hook = swap.run_hook, ran.append
+
 
 def show(watch, what, ticks=swap.FIGHT_CONFIRM):
     global screen
@@ -72,6 +76,8 @@ assert not guide["visible"], "it stays hidden through the fight"
 show(w, "end")
 assert guide["visible"], "the end marker shows it"
 
+assert ran == ["start", "end"], "each hook ran once"
+
 # The end screen was closed unseen and the guide opened by hand.
 show(w, "start")
 show(w, None)
@@ -95,6 +101,26 @@ for cfg in ({**CFG, "fight_off": True}, {"fight": {}}):
     assert guide["visible"], "switching off or clearing mid-fight shows it"
     show(w, "start")
     assert guide["visible"], "and nothing hides it after"
+
+ran.clear()
+w = watcher()
+w.release()
+show(w, "end")
+assert ran == [], "no end without a start"
+show(w, "start")
+w.release()
+assert ran == ["start", "end"], "stopping mid-fight runs the end hook"
+
+swap.HOOKS = state / "hooks.json"
+run_hook("start")  # no file, nothing to run
+swap.HOOKS.write_text(json.dumps({"start": f"echo hi > {state}/ran", "end": None}))
+run_hook("end")
+run_hook("start")
+for _ in range(50):
+    if (state / "ran").exists() and (state / "ran").read_text():
+        break
+    time.sleep(0.1)
+assert (state / "ran").read_text() == "hi\n"
 
 assert not swap.fight_refs({"fight": {"start": CFG["fight"]["start"]}}), "both markers or none"
 
