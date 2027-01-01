@@ -32,6 +32,8 @@ nothing acts without you pressing a key.
   last, and remembers where you left it. The flake installs it; a daily
   workflow pins new releases. A treasure hunt helper
   (`dofus-hunt`, DofusDB) and a Dofus browser sit one key away.
+- **Guide resources.** `dofus-resources` lists every item the open Ganymède
+  guide asks for, times the size of the selected team (see below).
 - **Panels.** A team manager and a class assigner (Quickshell) with the class
   emblems (`quickshell/assets/classes`, `panels.classIcons`; the emblems are
   Ankama's work, see the NOTICE there), and a waybar module for the team.
@@ -77,7 +79,7 @@ Start the launcher through `dofus-launch-env`.
 |---|---|
 | F1–F8 | focus team member 1–8 |
 | F22, F24 / F23 | next / previous member |
-| Super+d | Dofus menu: launch naming (`d`), launcher (`a`), browser (`b`), team manager (`t`), classes (`l`), Ganymède (`g`), hunt (`h`), turn swap (`s`), fight markers (`f`, then `s` start, `e` end, `i` check, `t` on/off, `c` clear), settings copy (`p`), close client (`;`) |
+| Super+d | Dofus menu: launch naming (`d`), launcher (`a`), browser (`b`), team manager (`t`), classes (`l`), Ganymède (`g`), hunt (`h`), guide resources (`r`), turn swap (`s`), fight markers (`f`, then `s` start, `e` end, `i` check, `t` on/off, `c` clear), settings copy (`p`), close client (`;`) |
 
 All of them are options under `programs.dofus-hypr.binds`.
 
@@ -125,6 +127,27 @@ runs when the detector stops or the markers go during a fight.
 
 Switching the hiding off (`Super+d f t`) also stops these.
 
+### Guide resources
+
+`Super+d r` opens a searchable list for the guide you last used in Ganymède:
+each item's total for the team and the amount per character. Enter copies the
+item's name for the market search, `ctrl-o` opens it on DofusDB, `ctrl-s`
+switches between the whole guide and the step you are on, `ctrl-r` reads again
+after you move on in Ganymède. Without the picker:
+
+```
+dofus-resources                  # whole guide
+dofus-resources --step           # current step, per quest
+dofus-resources --guide turquoise --count 4
+```
+
+It reads the guides and progress Ganymède keeps in
+`~/.config/com.ganymede.ganymede-app`; no screen capture, no requests, and it
+changes nothing there. The whole-guide list comes from the blocks where a guide
+says what to prepare. Guides without one only work per step. It assumes every
+character needs the full amount, and "or" marks an alternative to the item
+before it.
+
 ### Team state
 
 Teams live in `$XDG_STATE_HOME/dofus-hypr/team.json`. Each Home Manager
@@ -140,5 +163,5 @@ keys and menu entries.
 ## Checks
 
 `nix flake check` runs the Lua module under a stub Hyprland and the waybar
-module against a fake `hyprctl`, and the detector's fight handling against
-scripted frames.
+module against a fake `hyprctl`, the detector's fight handling against
+scripted frames, and the resource list against a made-up guide.

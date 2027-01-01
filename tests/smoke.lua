@@ -15,6 +15,7 @@ package.loaded["dofus.settings"] = {
   workspace = "dofus",
   binds = { members = { "F1", "F2" }, next = { "F22" }, previous = { "F23" }, leader = "SUPER + d", super = "SUPER", swallow_super = true },
   hunt = { command = "true", class = "Dofus-Hunt" },
+  resources = { command = "open-resources", class = "Dofus-Resources" },
   swap = { enable = true },
   ganymede = { follow_clients = true },
   audio = { follow_focus = true },
@@ -209,6 +210,18 @@ for _, key in ipairs({ "s", "e", "i", "t", "c" }) do
 end
 menus["dofus-f"].s()
 assert(executed[#executed]:find("mark start", 1, true), "f s marks the fight start")
+menus.dofus.r()
+assert(executed[#executed] == "open-resources", "r opens the resource list")
+do
+  local list = window("Dofus-Resources", "Dofus resources", 300)
+  list.at, list.size = { 40, 50 }, { 300, 500 }
+  active = list
+  emit("window.close", list)
+  local saved = require("dofus.store").define("resources"):get("geometry")
+  assert(saved and saved.at[1] == 40, "the resource list's place is remembered")
+  table.remove(windows)
+  active = { class = "kitty", title = "zsh" }
+end
 for name, keys in pairs(menus) do
   local before = #executed
   for key, fn in pairs(keys) do

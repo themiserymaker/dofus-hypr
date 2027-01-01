@@ -58,6 +58,12 @@ rec {
     pkgs.wl-clipboard
   ];
 
+  dofus-resources = python "dofus-resources" ./scripts/dofus-resources.py (_: [ ]) [
+    pkgs.fzf
+    pkgs.wl-clipboard
+    pkgs.xdg-utils
+  ];
+
   dofus-copy-settings = shell "dofus-copy-settings" ./scripts/copy-settings.sh [
     pkgs.coreutils
     pkgs.findutils

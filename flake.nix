@@ -54,6 +54,10 @@
         roster = pkgs.runCommand "dofus-hypr-roster" { nativeBuildInputs = [ pkgs.python3 ]; } ''
           python ${./tests/roster_test.py} ${./pkgs/roster/dofus_roster.py} > $out
         '';
+        # The guide resource list against a made-up Ganymède directory.
+        resources = pkgs.runCommand "dofus-hypr-resources" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+          python ${./tests/resources_test.py} ${./pkgs/scripts/dofus-resources.py} > $out
+        '';
       });
 
       homeManagerModules.default = import ./modules/home-manager.nix self;

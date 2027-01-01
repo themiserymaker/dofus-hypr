@@ -1,12 +1,17 @@
--- The Dofus browser and the treasure hunt: one window each, focused where it
--- is or started when missing. The hunt window remembers its geometry.
+-- The Dofus browser, the treasure hunt and the resource list: one window each,
+-- focused where it is or started when missing. The last two remember their
+-- geometry.
 local geometry = require("dofus.geometry")
 local settings = require("dofus.settings")
 local Store = require("dofus.store")
 
 local M = {}
 
-local hunt_store = Store.define("hunt")
+-- Window class -> where its geometry is kept.
+local stores = {
+  [settings.hunt.class] = Store.define("hunt"),
+  [settings.resources.class] = Store.define("resources"),
+}
 
 local function find(class)
   return hl.get_windows({ class = "^" .. class .. "$" })[1]
@@ -24,20 +29,22 @@ function M.focus_or_launch(app)
 end
 
 hl.on("window.open", function(w)
-  if w.class ~= settings.hunt.class then
+  local store = stores[w.class]
+  if not store then
     return
   end
-  local saved = hunt_store:get("geometry")
+  local saved = store:get("geometry")
   if saved and geometry.monitors()[saved.monitor] then
     geometry.apply(w, saved)
   end
 end)
 
 hl.on("window.close", function(w)
-  if w.class == settings.hunt.class then
+  local store = stores[w.class]
+  if store then
     local g = geometry.of(w)
     if g then
-      hunt_store:set({ geometry = g })
+      store:set({ geometry = g })
     end
   end
 end)

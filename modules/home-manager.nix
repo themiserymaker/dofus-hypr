@@ -98,6 +98,10 @@ let
       command = "${cfg.terminal} --class Dofus-Hunt --title 'Dofus hunt' -e ${lib.getExe packages.dofus-hunt}";
       class = "Dofus-Hunt";
     };
+    resources = {
+      command = "${cfg.terminal} --class Dofus-Resources --title 'Dofus resources' -e ${lib.getExe packages.dofus-resources} --pick";
+      class = "Dofus-Resources";
+    };
     copy_settings =
       if cfg.copySettings == null then
         null
@@ -223,7 +227,7 @@ in
     terminal = mkOption {
       type = types.str;
       default = "kitty";
-      description = "Terminal for the treasure hunt and the settings copy log (kitty's flags).";
+      description = "Terminal for the treasure hunt, the resource list and the settings copy log (kitty's flags).";
     };
 
     launcher = mkOption {
@@ -376,6 +380,7 @@ in
       dofus-roster
       dofus-swap
       dofus-hunt
+      dofus-resources
       dofus-copy-settings
       dofus-launch-env
       ganymede

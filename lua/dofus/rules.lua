@@ -1,6 +1,6 @@
 -- Window rules: clients on the Dofus workspace, rendering behind the front
--- tab (team.lua groups them); the launcher's overlay, the browser and the
--- hunt beside them.
+-- tab (team.lua groups them); the launcher's overlay, the browser, the
+-- hunt and the resource list beside them.
 local common = require("dofus.common")
 local settings = require("dofus.settings")
 
@@ -32,12 +32,14 @@ if settings.browser then
   })
 end
 
--- A narrow column beside the game, sized by the monitor so it fits a laptop.
-hl.window_rule({
-  match = { class = settings.hunt.class },
-  float = true,
-  size = { "monitor_w * 0.18", "monitor_h * 0.6" },
-})
+-- Narrow columns beside the game, sized by the monitor so they fit a laptop.
+for _, app in ipairs({ settings.hunt, settings.resources }) do
+  hl.window_rule({
+    match = { class = app.class },
+    float = true,
+    size = { "monitor_w * 0.18", "monitor_h * 0.6" },
+  })
+end
 
 -- Ganymède and its popups (same class) float over the group; the guide itself
 -- never takes focus on open, a popup must, to be typed into.
