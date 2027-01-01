@@ -277,13 +277,13 @@ in
       onFightStart = mkOption {
         type = types.nullOr types.str;
         default = null;
-        example = "glove80-layers switch Dofus_Combat --off Dofus_Overworld --if Dofus_Base";
+        example = "playerctl pause";
         description = "Shell command the detector runs when it sees a fight start. Needs both fight markers.";
       };
       onFightEnd = mkOption {
         type = types.nullOr types.str;
         default = null;
-        example = "glove80-layers switch Dofus_Overworld --off Dofus_Combat --if Dofus_Base";
+        example = "playerctl play";
         description = "Shell command for the end of a fight, also run when the detector stops or the markers go during one.";
       };
     };

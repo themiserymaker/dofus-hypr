@@ -110,15 +110,18 @@ resolution or UI scale.
 
 ### Run something at fight start and end
 
-The same markers can start commands of your own, for example to switch a
-keyboard layer:
+The same markers can start shell commands of your own, for example to switch a
+keyboard layer or pause music:
 
 ```nix
 programs.dofus-hypr.swap = {
-  onFightStart = "glove80-layers switch Dofus_Combat --off Dofus_Overworld --if Dofus_Base";
-  onFightEnd = "glove80-layers switch Dofus_Overworld --off Dofus_Combat --if Dofus_Base";
+  onFightStart = "playerctl pause";
+  onFightEnd = "playerctl play";
 };
 ```
+
+A command gets 10 seconds, and its failure is only logged. The end command also
+runs when the detector stops or the markers go during a fight.
 
 Switching the hiding off (`Super+d f t`) also stops these.
 
