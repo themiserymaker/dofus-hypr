@@ -220,5 +220,40 @@ for name, keys in pairs(menus) do
 end
 assert(require("dofus.common").main() == "Two", "main comes from the team state")
 
+-- Panels: a toggle starts them when none answers, and replaces an old build.
+do
+  local panels, conf = require("dofus.panels"), package.loaded["dofus.settings"].panels
+  local fake = state .. "/qs"
+  local f = assert(io.open(fake, "w"))
+  f:write(([[#!/bin/sh
+echo "$*" >> %s/log
+case "$*" in
+  *ipc*) [ -e %s/up-$1 ] ;;
+  *kill*) rm -f %s/up-$1 ;;
+  *) touch %s/up-$1 ;;
+esac
+]]):format(state, state, state, state))
+  f:close()
+  os.execute("chmod +x " .. fake)
+  local function toggle(build)
+    os.remove(state .. "/log")
+    conf.enable, conf.qs = true, fake .. " " .. build
+    conf.start = "env FONT='A B' " .. conf.qs
+    panels.toggle("teamManager")
+    os.execute(executed[#executed])
+    local log = assert(io.open(state .. "/log"))
+    local text = log:read("*a"):gsub("\n", ";")
+    log:close()
+    return text
+  end
+  local call, start = " ipc call teamManager toggle;", " --no-duplicate --daemonize;"
+  local got = toggle("one")
+  assert(got == "one" .. call .. "one" .. start .. "one" .. call, "a toggle starts missing panels: " .. got)
+  got = toggle("one")
+  assert(got == "one" .. call, "and only calls running ones: " .. got)
+  got = toggle("two")
+  assert(got == "two" .. call .. "one kill;two" .. start .. "two" .. call, "a new build replaces the old: " .. got)
+end
+
 os.execute("rm -rf " .. state)
 print("smoke: ok")

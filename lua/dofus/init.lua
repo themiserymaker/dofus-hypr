@@ -6,6 +6,7 @@ local binds = require("dofus.binds")
 local common = require("dofus.common")
 local companions = require("dofus.companions")
 local launch = require("dofus.launch")
+local panels = require("dofus.panels")
 local swap = require("dofus.swap")
 local team = require("dofus.team")
 local ganymede = require("dofus.ganymede")
@@ -52,7 +53,7 @@ end, { description = "Dofus: middle click", non_consuming = true })
 
 local function panel(name)
   return function()
-    hl.exec_cmd(("%s ipc call %s toggle"):format(settings.panels.qs, name))
+    panels.toggle(name)
   end
 end
 
@@ -103,7 +104,7 @@ binds.install_leader(keys.leader)
 
 hl.on("hyprland.start", function()
   if settings.panels.enable then
-    hl.exec_cmd(settings.panels.start)
+    panels.start()
   end
 end)
 
