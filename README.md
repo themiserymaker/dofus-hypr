@@ -32,6 +32,8 @@ nothing acts without you pressing a key.
   last, and remembers where you left it. The flake installs it; a daily
   workflow pins new releases. A treasure hunt helper
   (`dofus-hunt`, DofusDB) and a Dofus browser sit one key away.
+- **Gathering route.** `dofus-route` knows where each ore, plant, wood or fish
+  is, keeps the places you add, and walks you from one to the next (see below).
 - **Guide resources.** `dofus-resources` lists every item the open Ganymède
   guide asks for, times the size of the selected team (see below).
 - **Panels.** A team manager and a class assigner (Quickshell) with the class
@@ -79,7 +81,7 @@ Start the launcher through `dofus-launch-env`.
 |---|---|
 | F1–F8 | focus team member 1–8 |
 | F22, F24 / F23 | next / previous member |
-| Super+d | Dofus menu: launch naming (`d`), launcher (`a`), browser (`b`), team manager (`t`), classes (`l`), Ganymède (`g`), hunt (`h`), guide resources (`r`), turn swap (`s`), fight markers (`f`, then `s` start, `e` end, `i` check, `t` on/off, `c` clear), settings copy (`p`), close client (`;`) |
+| Super+d | Dofus menu: launch naming (`d`), launcher (`a`), browser (`b`), team manager (`t`), classes (`l`), Ganymède (`g`), hunt (`h`), gathering route (`m`), guide resources (`r`), turn swap (`s`), fight markers (`f`, then `s` start, `e` end, `i` check, `t` on/off, `c` clear), settings copy (`p`), close client (`;`) |
 
 All of them are options under `programs.dofus-hypr.binds`.
 
@@ -127,6 +129,37 @@ runs when the detector stops or the markers go during a fight.
 
 Switching the hiding off (`Super+d f t`) also stops these.
 
+### Gathering route
+
+`Super+d m` opens a prompt like the treasure hunt's. `r` chooses the resources
+(tab marks several), `[x,y]` says where you are, and each enter lists the places
+left, nearest first. The one you pick is copied as `/travel`, ticked off, and
+becomes your position, so the next list starts from there.
+
+```
+[0,-5] Fer, Manganèse 2/96 › + fer 3       save a place: 3 iron here
+[0,-5] Fer, Manganèse 2/96 › - fer         this map has none
+```
+
+`z` undoes a hop, `n` starts the round again, `?` lists the rest. The route
+survives closing the window.
+
+Positions come from DofusDB, once per resource (`maj` fetches them again). Your
+own live apart from them in `$XDG_DATA_HOME/dofus-hypr/places.json` and win over
+them. Distance counts maps in a straight line: it knows no zaaps or walls, and
+none between worlds, so places in another world than yours come last with `-`.
+"Inside" marks a mine or cave, where `/travel` may leave you at the entrance.
+
+### Language
+
+`programs.dofus-hypr.language` (French by default) sets the clue, resource and
+area names of the hunt, the route and the resource list, as does `--lang` or
+`DOFUS_LANG`. Their own text exists in French and English. In the hunt `d` stays
+"down"; right is `r` or `droite`.
+
+The module also sets `TERMINAL` to `programs.dofus-hypr.terminal`; turn that off
+with `setTerminalVariable = false`.
+
 ### Guide resources
 
 `Super+d r` opens a searchable list for the guide you last used in Ganymède:
@@ -164,4 +197,5 @@ keys and menu entries.
 
 `nix flake check` runs the Lua module under a stub Hyprland and the waybar
 module against a fake `hyprctl`, the detector's fight handling against
-scripted frames, and the resource list against a made-up guide.
+scripted frames, the resource list against a made-up guide,
+and the hunt and route against a made-up DofusDB.

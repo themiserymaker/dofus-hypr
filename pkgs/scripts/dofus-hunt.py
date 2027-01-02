@@ -4,7 +4,8 @@
     dofus-hunt [X Y] [--lang fr|en|de|es|pt]
 
 A REPL: paste the step's start ([22,-23]), then type a direction (u/d/l/r)
-with optional clue text. fzf picks among the clues DofusDB knows in that
+with optional clue text. --lang, or DOFUS_LANG, sets the language of the clues;
+French by default. fzf picks among the clues DofusDB knows in that
 direction; the match's /travel is copied and becomes the new position.
 
 Overrides (tests): DOFUS_HUNT_API, DOFUS_HUNT_COPY, DOFUS_HUNT_FZF.
@@ -13,13 +14,25 @@ Overrides (tests): DOFUS_HUNT_API, DOFUS_HUNT_COPY, DOFUS_HUNT_FZF.
 import argparse
 import json
 import os
-import re
 import shutil
 import subprocess
-import sys
-import unicodedata
 import urllib.error
 import urllib.request
+
+from dofus_terminal import (
+    LANGS,
+    POSITION,
+    TTY,
+    _,
+    accent,
+    add_language,
+    dim,
+    localized,
+    normalize,
+    travel,
+    use_language,
+    warn,
+)
 
 try:
     import readline  # noqa: F401  line editing and history in input()
@@ -27,69 +40,29 @@ except ImportError:
     pass
 
 API = os.environ.get("DOFUS_HUNT_API", "https://api.dofusdb.fr/treasure-hunt")
-COPY = os.environ.get("DOFUS_HUNT_COPY", "wl-copy")
 FZF = os.environ.get("DOFUS_HUNT_FZF", shutil.which("fzf") or "")
-LANGS = ("fr", "en", "de", "es", "pt")
 
-# Direction word -> (API code, arrow shown in the prompt).
+# Direction word -> (API code, arrow shown in the prompt). "d" is down in every
+# language: "droite" has to be written out, or typed as "r".
 DIRECTIONS = {}
 for code, arrow, words in (
-    (0, "→", ("r", "right", "e", "east")),
-    (2, "↓", ("d", "down", "s", "south")),
-    (4, "←", ("l", "left", "w", "west")),
-    (6, "↑", ("u", "up", "n", "north")),
+    (0, "→", ("r", "right", "droite", "e", "east")),
+    (2, "↓", ("d", "down", "bas", "b", "s", "south")),
+    (4, "←", ("l", "left", "gauche", "g", "w", "west")),
+    (6, "↑", ("u", "up", "haut", "h", "n", "north")),
 ):
     for word in words:
         DIRECTIONS[word] = (code, arrow)
-
-# "[22,-23]", "22 -23", "pos 22,-23", "Start [22,-23]" all set the position.
-POSITION = re.compile(
-    r"^(?:pos|start)?\s*\[?\s*(-?\d+)\s*[, ]\s*(-?\d+)\s*\]?$", re.IGNORECASE
-)
-
-TTY = sys.stdout.isatty()
-
-
-def paint(code, text):
-    return f"\033[{code}m{text}\033[0m" if TTY else text
-
-
-def dim(text):
-    return paint("2", text)
-
-
-def green(text):
-    return paint("32", text)
-
-
-def accent(text):
-    return paint("35", text)
-
-
-def warn(text):
-    print(paint("33", f"  ! {text}"))
-
-
-def normalize(text):
-    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
-    return " ".join(text.lower().split())
-
-
-def copy_to_clipboard(text):
-    """Copy via wl-copy; True on success."""
-    try:
-        # wl-copy forks a server that keeps serving the clipboard; detach its stdio so we don't block on it
-        subprocess.run(
-            [COPY, text],
-            check=True,
-            timeout=5,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        return True
-    except (OSError, subprocess.SubprocessError):
-        return False
+FRENCH = {
+    "copied": "copié",
+    "not copied": "non copié",
+    "no clues that way": "aucun indice par là",
+    "no match in range": "aucun indice correspondant à portée",
+    "paste the start first, e.g. [22,-23]": "collez d'abord le départ, ex. [22,-23]",
+    "start with a direction: u d l r": "commencez par une direction : h b g r",
+    "u d l r [clue] · [x,y] new start · q quit": "h haut · b bas · g gauche · r droite [indice] · [x,y] départ · q quitter",
+    "start?": "départ ?",
+}
 
 
 def fetch_maps(x, y, code):
@@ -104,10 +77,6 @@ def fetch_maps(x, y, code):
             return []
         raise
     return sorted(maps, key=lambda m: abs(m["posX"] - x) + abs(m["posY"] - y))
-
-
-def poi_name(poi, lang):
-    return poi["name"].get(lang) or poi["name"].get("fr", "?")
 
 
 def find_clue(maps, clue):
@@ -125,7 +94,7 @@ def pick_clue(maps, lang, query, arrow):
     by_name, lines = {}, []
     for m in maps:
         for poi in m["pois"]:
-            name = poi_name(poi, lang)
+            name = localized(poi["name"], lang)
             if name not in by_name:
                 by_name[name] = (m, poi)
                 lines.append(f"{name}\t[{m['posX']},{m['posY']}]")
@@ -155,19 +124,14 @@ def pick_clue(maps, lang, query, arrow):
 def report(found, poi, lang):
     """Print and copy the /travel for a found map; returns its (x, y)."""
     x, y = found["posX"], found["posY"]
-    travel = f"/travel {x},{y}"
-    copied = copy_to_clipboard(travel)
-    print(f"  {green('✓')} {poi_name(poi, lang)}")
-    print(
-        f"    {accent(travel)}  {dim('copied') if copied else paint('33', 'not copied')}"
-    )
+    travel(x, y, localized(poi["name"], lang))
     return x, y
 
 
 def list_clues(maps, lang):
     for m in maps:
         where = f"[{m['posX']},{m['posY']}]"
-        names = ", ".join(poi_name(p, lang) for p in m["pois"])
+        names = ", ".join(localized(p["name"], lang) for p in m["pois"])
         print(f"  {dim(where)} {names}")
 
 
@@ -176,7 +140,7 @@ def step(x, y, word, clue, lang):
     code, arrow = DIRECTIONS[word]
     maps = fetch_maps(x, y, code)
     if not maps:
-        warn("no clues that way")
+        warn(_("no clues that way"))
         return None
     if FZF:
         found, poi = pick_clue(maps, lang, clue, arrow)
@@ -186,20 +150,20 @@ def step(x, y, word, clue, lang):
         return None
     found, poi = find_clue(maps, clue)
     if not found:
-        warn("no match in range")
+        warn(_("no match in range"))
         return None
     return report(found, poi, lang)
 
 
 def prompt(pos, word):
-    where = f"[{pos[0]},{pos[1]}]" if pos else "[start?]"
+    where = f"[{pos[0]},{pos[1]}]" if pos else f"[{_('start?')}]"
     arrow = DIRECTIONS[word][1] if word else "·"
     return f"{accent(where)} {arrow} " if TTY else f"{where} {arrow} "
 
 
 def repl(pos, lang):
     """Read clues line by line, moving the current position after each match."""
-    print(dim("u d l r [clue] · [x,y] new start · q quit"))
+    print(dim(_("u d l r [clue] · [x,y] new start · q quit")))
     word = None
     while True:
         try:
@@ -217,16 +181,16 @@ def repl(pos, lang):
             pos = int(match[1]), int(match[2])
             continue
 
-        head, _, rest = line.partition(" ")
+        head, _sep, rest = line.partition(" ")
         if head.lower() in DIRECTIONS:
             word, clue = head.lower(), rest.strip()
         else:
             clue = line
         if not pos:
-            warn("paste the start first, e.g. [22,-23]")
+            warn(_("paste the start first, e.g. [22,-23]"))
             continue
         if not word:
-            warn("start with a direction: u d l r")
+            warn(_("start with a direction: u d l r"))
             continue
 
         try:
@@ -242,8 +206,9 @@ def main():
     )
     parser.add_argument("x", type=int, nargs="?")
     parser.add_argument("y", type=int, nargs="?")
-    parser.add_argument("--lang", choices=LANGS, default="en")
+    add_language(parser)
     args = parser.parse_args()
+    use_language(args.lang, {"fr": FRENCH})
     repl((args.x, args.y) if args.y is not None else None, args.lang)
 
 

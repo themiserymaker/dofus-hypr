@@ -1,6 +1,6 @@
 -- Window rules: clients on the Dofus workspace, rendering behind the front
--- tab (team.lua groups them); the launcher's overlay, the browser, the
--- hunt and the resource list beside them.
+-- tab (team.lua groups them); the launcher's overlay, the browser and
+-- the terminal helpers beside them.
 local common = require("dofus.common")
 local settings = require("dofus.settings")
 
@@ -33,7 +33,7 @@ if settings.browser then
 end
 
 -- Narrow columns beside the game, sized by the monitor so they fit a laptop.
-for _, app in ipairs({ settings.hunt, settings.resources }) do
+for _, app in ipairs({ settings.hunt, settings.route, settings.resources }) do
   hl.window_rule({
     match = { class = app.class },
     float = true,

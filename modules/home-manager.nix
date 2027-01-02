@@ -80,6 +80,12 @@ let
     ++ lib.optional (cfg.panels.font != null) "DOFUS_PANEL_FONT=${lib.escapeShellArg cfg.panels.font}"
   );
 
+  # A terminal helper's window: how to start it, and how to find it again.
+  helper = name: package: arguments: {
+    command = "${cfg.terminal} --class Dofus-${name} --title 'Dofus ${lib.toLower name}' -e ${lib.getExe package} --lang ${cfg.language}${arguments}";
+    class = "Dofus-${name}";
+  };
+
   settings = {
     title_prefix = cfg.titlePrefix;
     inherit (cfg) workspace monitor;
@@ -94,14 +100,9 @@ let
       swallow_super = cfg.binds.swallowSuper;
     };
     inherit (cfg) launcher browser;
-    hunt = {
-      command = "${cfg.terminal} --class Dofus-Hunt --title 'Dofus hunt' -e ${lib.getExe packages.dofus-hunt}";
-      class = "Dofus-Hunt";
-    };
-    resources = {
-      command = "${cfg.terminal} --class Dofus-Resources --title 'Dofus resources' -e ${lib.getExe packages.dofus-resources} --pick";
-      class = "Dofus-Resources";
-    };
+    hunt = helper "Hunt" packages.dofus-hunt "";
+    route = helper "Route" packages.dofus-route "";
+    resources = helper "Resources" packages.dofus-resources " --pick";
     copy_settings =
       if cfg.copySettings == null then
         null
@@ -227,7 +228,25 @@ in
     terminal = mkOption {
       type = types.str;
       default = "kitty";
-      description = "Terminal for the treasure hunt, the resource list and the settings copy log (kitty's flags).";
+      description = "Terminal for the treasure hunt, the gathering route, the resource list and the settings copy log (kitty's flags).";
+    };
+
+    setTerminalVariable = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Set TERMINAL to `terminal` for the whole session, unless your configuration sets it elsewhere.";
+    };
+
+    language = mkOption {
+      type = types.enum [
+        "fr"
+        "en"
+        "de"
+        "es"
+        "pt"
+      ];
+      default = "fr";
+      description = "Language of the terminal helpers, also set as DOFUS_LANG: clue, resource and area names in all five, their own text in French or English.";
     };
 
     launcher = mkOption {
@@ -380,11 +399,17 @@ in
       dofus-roster
       dofus-swap
       dofus-hunt
+      dofus-route
       dofus-resources
       dofus-copy-settings
       dofus-launch-env
       ganymede
     ];
+
+    home.sessionVariables = {
+      DOFUS_LANG = cfg.language;
+    }
+    // lib.optionalAttrs cfg.setTerminalVariable { TERMINAL = lib.mkDefault cfg.terminal; };
 
     # Guide links and the login redirect. Only used with xdg.mimeApps.enable.
     xdg.mimeApps.defaultApplications."x-scheme-handler/ganymede" = "ganymede.desktop";

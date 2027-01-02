@@ -15,6 +15,7 @@ package.loaded["dofus.settings"] = {
   workspace = "dofus",
   binds = { members = { "F1", "F2" }, next = { "F22" }, previous = { "F23" }, leader = "SUPER + d", super = "SUPER", swallow_super = true },
   hunt = { command = "true", class = "Dofus-Hunt" },
+  route = { command = "open-route", class = "Dofus-Route" },
   resources = { command = "open-resources", class = "Dofus-Resources" },
   swap = { enable = true },
   ganymede = { follow_clients = true },
@@ -210,6 +211,8 @@ for _, key in ipairs({ "s", "e", "i", "t", "c" }) do
 end
 menus["dofus-f"].s()
 assert(executed[#executed]:find("mark start", 1, true), "f s marks the fight start")
+menus.dofus.m()
+assert(executed[#executed] == "open-route", "m opens the gathering route")
 menus.dofus.r()
 assert(executed[#executed] == "open-resources", "r opens the resource list")
 do

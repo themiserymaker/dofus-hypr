@@ -53,12 +53,18 @@ rec {
     pkgs.jq
   ];
 
-  dofus-hunt = python "dofus-hunt" ./scripts/dofus-hunt.py (_: [ ]) [
+  # These import dofus_terminal.py from beside them, so the directory goes along.
+  dofus-hunt = python "dofus-hunt" "${./scripts}/dofus-hunt.py" (_: [ ]) [
     pkgs.fzf
     pkgs.wl-clipboard
   ];
 
-  dofus-resources = python "dofus-resources" ./scripts/dofus-resources.py (_: [ ]) [
+  dofus-route = python "dofus-route" "${./scripts}/dofus-route.py" (_: [ ]) [
+    pkgs.fzf
+    pkgs.wl-clipboard
+  ];
+
+  dofus-resources = python "dofus-resources" "${./scripts}/dofus-resources.py" (_: [ ]) [
     pkgs.fzf
     pkgs.wl-clipboard
     pkgs.xdg-utils

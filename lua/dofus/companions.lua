@@ -1,6 +1,6 @@
--- The Dofus browser, the treasure hunt and the resource list: one window each,
--- focused where it is or started when missing. The last two remember their
--- geometry.
+-- The Dofus browser and the terminal helpers (treasure hunt, gathering route,
+-- resource list): one window each, focused where it is or started when missing.
+-- The helpers remember their geometry.
 local geometry = require("dofus.geometry")
 local settings = require("dofus.settings")
 local Store = require("dofus.store")
@@ -10,6 +10,7 @@ local M = {}
 -- Window class -> where its geometry is kept.
 local stores = {
   [settings.hunt.class] = Store.define("hunt"),
+  [settings.route.class] = Store.define("route_window"),
   [settings.resources.class] = Store.define("resources"),
 }
 

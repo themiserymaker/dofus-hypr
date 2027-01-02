@@ -56,7 +56,11 @@
         '';
         # The guide resource list against a made-up Ganymède directory.
         resources = pkgs.runCommand "dofus-hypr-resources" { nativeBuildInputs = [ pkgs.python3 ]; } ''
-          python ${./tests/resources_test.py} ${./pkgs/scripts/dofus-resources.py} > $out
+          python ${./tests/resources_test.py} ${./pkgs/scripts}/dofus-resources.py > $out
+        '';
+        # Hunt and gathering route against a made-up DofusDB.
+        route = pkgs.runCommand "dofus-hypr-route" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+          python ${./tests/route_test.py} ${./pkgs/scripts} > $out
         '';
       });
 

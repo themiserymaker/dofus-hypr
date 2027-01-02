@@ -10,6 +10,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(sys.argv[1]).parent))
+sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("resources", sys.argv[1])
 res = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(res)
@@ -73,8 +75,8 @@ conf = {
 res.TEAM.write_text(json.dumps({"selected": "a", "teams": {"a": list("12345678"), "b": ["x"]}}))
 
 
-def run(*argv):
-    sys.argv = ["dofus-resources", *argv]
+def run(*argv, lang="en"):
+    sys.argv = ["dofus-resources", "--lang", lang, *argv]
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         res.main()
@@ -112,6 +114,11 @@ assert "no such guide" in refused("--guide", "zzz")
 feed = run("--feed").splitlines()
 assert feed[2] == "Blé\t289\t   112  Blé  (14 each)", feed[2]
 assert any(row.startswith("Kama de glace\t3\t") for row in feed), "the copied name has no 'or'"
+
+out = run("--step", lang="fr")
+assert "étape 4 · x8" in out and "Lailait  (1 par perso)" in out, out
+feed = run("--feed", lang="fr").splitlines()
+assert any(row.startswith("Kama de glace\t3\t") and "ou Kama" in row for row in feed), "nor a French 'ou'"
 
 # Newer Ganymède versions say which guide is open.
 (res.GANYMEDE / "last_focused_guides.json").write_text(json.dumps({"p": 3}))
