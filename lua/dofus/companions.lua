@@ -14,8 +14,9 @@ local stores = {
   [settings.resources.class] = Store.define("resources"),
 }
 
+-- The filter compares the whole class; unlike a window rule's it is no regex.
 local function find(class)
-  return hl.get_windows({ class = "^" .. class .. "$" })[1]
+  return hl.get_windows({ class = class })[1]
 end
 
 ---Focus the app's window, or start it.

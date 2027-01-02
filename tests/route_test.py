@@ -144,13 +144,27 @@ assert len(requests) == before, "known positions are not fetched again"
 out = session(route, "z", "")
 assert "retour en [0,-8]" in out and copied() == "/travel 3,-8", out
 
-# This world first, then the others, then the round starts again.
+# This world first, then the others, then the places visited least again.
 session(route, "")
 assert copied() == "/travel -15,-32", copied()
 session(route, "")
 assert copied() == "/travel 1,1", "Incarnam comes last although its numbers are nearer"
 out = session(route, "")
-assert "tour terminé" in out and " 1/4 " in out, out
+assert " 0/4 tour 2" in out and " 1/4 tour 2" in out, out
+assert copied() != "/travel 1,1", "the place you stand on is not the next one"
+
+# Visits belong to the place: they outlast a change of resources.
+route.ROUTE.unlink()
+session(route, "r fer", "[0,-5]", "", "[0,-5]", "")
+assert copied() == "/travel -15,-32", "a visited place goes behind: " + copied()
+out = session(route, "a manganese, fer, zzz")
+assert "inconnu: zzz" in out and "Fer, Manganèse: 4 lieu(x)" in out and " 2/4 " in out, out
+state = json.loads(route.ROUTE.read_text())
+state["last"] -= route.SESSION + 1
+route.ROUTE.write_text(json.dumps(state))
+assert " 0/4 " in session(route), "a new session starts without visits"
+session(route, "[0,-5]", "")
+assert "visites oubliées" in (out := session(route, "n")) and out.rstrip().endswith("0/4 ›"), out
 
 # Your own places win over DofusDB's and are kept apart from them.
 session(route, "r fer", "[0,-9]")
@@ -169,6 +183,11 @@ assert json.loads(route.PLACES.read_text())["removed"] == {}, "saving there agai
 
 out = session(route, "r ortie")
 assert "Ortie: 70 lieu(x)" in out, "every page is read: " + out
+
+# Without a name, the number is how much there is of the chosen resource.
+session(route, "[8,8]", "+ 4")
+assert json.loads(route.PLACES.read_text())["saved"]["421"] == {"1:8,8": 4}
+session(route, "- ")
 
 # A name DofusDB lacks is your own resource.
 out = session(route, "+ Mon coin 2", "r mon coin", "")

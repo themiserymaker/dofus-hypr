@@ -4,7 +4,8 @@
     dofus-hunt [X Y] [--lang fr|en|de|es|pt]
 
 A REPL: paste the step's start ([22,-23]), then type a direction (u/d/l/r)
-with optional clue text. --lang, or DOFUS_LANG, sets the language of the clues;
+with optional clue text, or press an arrow, before or after typing the clue.
+--lang, or DOFUS_LANG, sets the language of the clues;
 French by default. fzf picks among the clues DofusDB knows in that
 direction; the match's /travel is copied and becomes the new position.
 
@@ -35,9 +36,9 @@ from dofus_terminal import (
 )
 
 try:
-    import readline  # noqa: F401  line editing and history in input()
+    import readline  # line editing and history in input()
 except ImportError:
-    pass
+    readline = None
 
 API = os.environ.get("DOFUS_HUNT_API", "https://api.dofusdb.fr/treasure-hunt")
 FZF = os.environ.get("DOFUS_HUNT_FZF", shutil.which("fzf") or "")
@@ -59,8 +60,8 @@ FRENCH = {
     "no clues that way": "aucun indice par là",
     "no match in range": "aucun indice correspondant à portée",
     "paste the start first, e.g. [22,-23]": "collez d'abord le départ, ex. [22,-23]",
-    "start with a direction: u d l r": "commencez par une direction : h b g r",
-    "u d l r [clue] · [x,y] new start · q quit": "h haut · b bas · g gauche · r droite [indice] · [x,y] départ · q quitter",
+    "start with a direction: u d l r": "commencez par une direction : flèche ou h b g r",
+    "arrow or u d l r [clue] · [x,y] new start · q quit": "flèche ou h b g r [indice] · [x,y] départ · q quitter",
     "start?": "départ ?",
 }
 
@@ -161,9 +162,22 @@ def prompt(pos, word):
     return f"{accent(where)} {arrow} " if TTY else f"{where} {arrow} "
 
 
+def bind_arrows():
+    """An arrow puts its direction before the typed clue and enters the line.
+
+    That gives up the arrows for history and for moving within the line: ctrl-p,
+    ctrl-b and ctrl-f still do that.
+    """
+    if not readline:
+        return
+    for end, word in (("A", "u"), ("B", "d"), ("C", "r"), ("D", "l")):
+        for start in ("[", "O"):  # the terminal's two cursor key modes
+            readline.parse_and_bind(f'"\\e{start}{end}": "\\C-a{word} \\C-m"')
+
+
 def repl(pos, lang):
     """Read clues line by line, moving the current position after each match."""
-    print(dim(_("u d l r [clue] · [x,y] new start · q quit")))
+    print(dim(_("arrow or u d l r [clue] · [x,y] new start · q quit")))
     word = None
     while True:
         try:
@@ -209,6 +223,7 @@ def main():
     add_language(parser)
     args = parser.parse_args()
     use_language(args.lang, {"fr": FRENCH})
+    bind_arrows()
     repl((args.x, args.y) if args.y is not None else None, args.lang)
 
 

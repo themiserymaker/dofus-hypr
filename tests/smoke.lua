@@ -213,6 +213,13 @@ menus["dofus-f"].s()
 assert(executed[#executed]:find("mark start", 1, true), "f s marks the fight start")
 menus.dofus.m()
 assert(executed[#executed] == "open-route", "m opens the gathering route")
+do
+  local open, started = window("Dofus-Route", "Dofus route", 301), #executed
+  menus.dofus.m()
+  assert(#executed == started, "m starts no second route")
+  assert(dispatched[#dispatched].arg.window == "address:" .. open.address, "but focuses the open one")
+  table.remove(windows)
+end
 menus.dofus.r()
 assert(executed[#executed] == "open-resources", "r opens the resource list")
 do

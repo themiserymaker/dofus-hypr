@@ -131,18 +131,23 @@ Switching the hiding off (`Super+d f t`) also stops these.
 
 ### Gathering route
 
-`Super+d m` opens a prompt like the treasure hunt's. `r` chooses the resources
-(tab marks several), `[x,y]` says where you are, and each enter lists the places
-left, nearest first. The one you pick is copied as `/travel`, ticked off, and
-becomes your position, so the next list starts from there.
+`Super+d m` opens a prompt like the treasure hunt's, or focuses the open one. `r`
+chooses the resources (tab marks several, or `r fer, or`), `a` adds more, `[x,y]`
+says where you are, and each enter lists the places, nearest first. The one you
+pick is copied as `/travel` and becomes your position, so the next list starts
+from there.
+
+A visited place moves to the end and shows how often you were there (`x2`), also
+after you change resources. Once all were visited, the next round begins by
+itself. Visits are forgotten after six hours without a hop, or with `n`.
 
 ```
 [0,-5] Fer, Manganèse 2/96 › + fer 3       save a place: 3 iron here
 [0,-5] Fer, Manganèse 2/96 › - fer         this map has none
 ```
 
-`z` undoes a hop, `n` starts the round again, `?` lists the rest. The route
-survives closing the window.
+`+` and `-` without a name mean the chosen resources. `z` undoes a hop, `?` lists
+the rest. The route survives closing the window.
 
 Positions come from DofusDB, once per resource (`maj` fetches them again). Your
 own live apart from them in `$XDG_DATA_HOME/dofus-hypr/places.json` and win over
@@ -155,7 +160,8 @@ none between worlds, so places in another world than yours come last with `-`.
 `programs.dofus-hypr.language` (French by default) sets the clue, resource and
 area names of the hunt, the route and the resource list, as does `--lang` or
 `DOFUS_LANG`. Their own text exists in French and English. In the hunt `d` stays
-"down"; right is `r` or `droite`.
+"down"; right is `r` or `droite`. The arrow keys work too: press one before or
+after typing the clue.
 
 The module also sets `TERMINAL` to `programs.dofus-hypr.terminal`; turn that off
 with `setTerminalVariable = false`.

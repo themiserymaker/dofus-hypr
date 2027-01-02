@@ -3,17 +3,20 @@
 
     dofus-route [--lang fr|en|de|es|pt]
 
-Choose resources once, then press enter for each hop: the places left are
-listed nearest first, and the one you pick is copied as /travel, ticked off,
-and becomes your position. The route survives closing the window.
+Choose resources once, then press enter for each hop: the places are listed
+nearest first, and the one you pick is copied as /travel and becomes your
+position. Places you were at move to the end and show how often (x2), so enter
+twice always leads to the nearest place visited least. The route survives
+closing the window; visits are forgotten after six hours without a hop.
 
     (enter)      next place
-    r [name]     choose resources (tab marks several), starts a new route
+    r [name]     choose resources: tab marks several, or "r iron, tin"
+    a [name]     add resources to the chosen ones
     [x,y]        where you are now
-    + name [n]   save a resource at your position, n of it
+    + [name] [n] save a resource at your position, n of it
     - [name]     remove it there; without a name, all of the route's
     z            undo the last hop
-    n            start the round again
+    n            forget the visits
     maj          fetch DofusDB's positions again
     ?  q         help, quit
 
@@ -30,8 +33,10 @@ import os
 import re
 import shutil
 import subprocess
+import time
 import urllib.parse
 import urllib.request
+from collections import Counter
 from pathlib import Path
 
 from dofus_terminal import (
@@ -56,6 +61,7 @@ except ImportError:
 API = os.environ.get("DOFUS_DB_API", "https://api.dofusdb.fr")
 FZF = os.environ.get("DOFUS_HUNT_FZF", shutil.which("fzf") or "")
 PAGE = 50  # the most DofusDB returns at once
+SESSION = 6 * 3600  # seconds without a hop until visits are forgotten
 TWELVE = 1  # worldMap of the World of Twelve; Incarnam and others have their own
 
 
@@ -70,14 +76,16 @@ CACHE = base("XDG_CACHE_HOME", ".cache") / "harvest.json"
 FRENCH = {
     "copied": "copié",
     "not copied": "non copié",
-    "enter next · r resources · [x,y] position · + - save/remove · z undo · ? help · q quit": (
-        "entrée suivant · r ressources · [x,y] position · + - ajouter/retirer · z annuler · ? aide · q quitter"
+    "enter next · r choose · a add · [x,y] position · + - save/remove · z undo · ? help · q quit": (
+        "entrée suivant · r choisir · a ajouter · [x,y] position · + - noter/retirer · z annuler · ? aide · q quitter"
     ),
+    "tab marks several, enter takes them": "tab en marque plusieurs, entrée valide",
     "position?": "position ?",
     "choose resources first: r": "choisissez d'abord des ressources : r",
     "no known place for these": "aucun lieu connu pour ces ressources",
-    "round finished, starting again": "tour terminé, on recommence",
-    "round started again": "tour recommencé",
+    "visits forgotten": "visites oubliées",
+    "round": "tour",
+    "not known": "inconnu",
     "nothing to undo": "rien à annuler",
     "back at": "retour en",
     "set your position first, e.g. [22,-23]": "indiquez d'abord votre position, ex. [22,-23]",
@@ -96,23 +104,25 @@ FRENCH = {
     "cannot read": "illisible :",
     "HELP": """\
   entrée       lieu suivant, le plus proche d'abord
-  r [nom]      choisir les ressources (tab en marque plusieurs), nouveau tour
+  r [nom]      choisir les ressources : tab en marque plusieurs, ou « r fer, or »
+  a [nom]      ajouter des ressources à celles choisies
   [x,y]        votre position actuelle
-  + nom [n]    enregistrer une ressource ici, en quantité n
+  + [nom] [n]  enregistrer une ressource ici, en quantité n
   - [nom]      la retirer d'ici ; sans nom, toutes celles du tour
   z            annuler le dernier déplacement
-  n            recommencer le tour
+  n            oublier les visites
   maj          récupérer à nouveau les positions de DofusDB
   q            quitter""",
 }
 ENGLISH_HELP = """\
   enter        next place, nearest first
-  r [name]     choose resources (tab marks several), new round
+  r [name]     choose resources: tab marks several, or "r iron, tin"
+  a [name]     add resources to the chosen ones
   [x,y]        where you are now
-  + name [n]   save a resource here, n of it
+  + [name] [n] save a resource here, n of it
   - [name]     remove it here; without a name, all of the route's
   z            undo the last hop
-  n            start the round again
+  n            forget the visits
   maj          fetch DofusDB's positions again
   q            quit"""
 
@@ -333,8 +343,11 @@ class Route:
     def __init__(self, atlas):
         self.atlas = atlas
         self.state = load(
-            ROUTE, {"resources": [], "world": TWELVE, "position": None, "hops": []}
+            ROUTE,
+            {"resources": [], "world": TWELVE, "position": None, "hops": [], "last": 0},
         )
+        if time.time() - self.state["last"] > SESSION:
+            self.state["hops"] = []
 
     def save(self):
         save(ROUTE, self.state)
@@ -351,10 +364,10 @@ class Route:
         self.save()
 
     def choose(self, resources):
-        self.state.update(resources=resources, hops=[])
+        self.state["resources"] = resources
         self.save()
 
-    def restart(self):
+    def forget(self):
         self.state["hops"] = []
         self.save()
 
@@ -366,15 +379,21 @@ class Route:
             return None
         return abs(x - self.position[0]) + abs(y - self.position[1])
 
-    def left(self):
-        """Places still to visit, nearest first; other worlds after this one."""
-        done = {hop["to"] for hop in self.state["hops"]}
-        places = self.atlas.spots(self.state["resources"])
+    def visits(self):
+        """How often each place was visited this session."""
+        return Counter(hop["to"] for hop in self.state["hops"])
+
+    def places(self):
+        """(spot, place, visits), the next one to go to first: the least visited,
+        then this world's, then the nearest. Where you stand comes last of its kind."""
+        visits, here = self.visits(), self.here()
 
         def order(item):
             where, place = item
             world, x, y = parse_spot(where)
             return (
+                visits[where],
+                where == here,
                 world != self.state["world"],
                 self.distance(where) or 0,
                 -sum(place["counts"].values()),
@@ -383,10 +402,14 @@ class Route:
                 y,
             )
 
-        return sorted(((w, p) for w, p in places.items() if w not in done), key=order)
+        found = self.atlas.spots(self.state["resources"]).items()
+        return [(w, p, visits[w]) for w, p in sorted(found, key=order)]
 
-    def total(self):
-        return len(self.atlas.spots(self.state["resources"]))
+    def progress(self):
+        """(places done in this round, all places, number of the round)."""
+        counts = [visits for _where, _place, visits in self.places()]
+        full = min(counts, default=0)
+        return sum(n > full for n in counts), len(counts), full + 1
 
     def describe(self, place):
         counts = ", ".join(f"{self.atlas.name(r)} {n}" for r, n in place["counts"].items())
@@ -400,7 +423,7 @@ class Route:
         self.state["hops"].append(
             {"to": where, "world": self.state["world"], "position": self.position}
         )
-        self.state["world"] = world
+        self.state.update(world=world, last=time.time())
         self.move(x, y)
         travel(x, y, self.describe(place))
 
@@ -417,40 +440,55 @@ def pick_next(route):
     if not route.state["resources"]:
         warn(_("choose resources first: r"))
         return
-    left = route.left()
-    if not left and route.state["hops"]:
-        print(dim(f"  {_('round finished, starting again')}"))
-        route.restart()
-        left = route.left()
-        # Not the place you are standing on, unless it is the only one.
-        left = [item for item in left if item[0] != route.here()] or left
-    if not left:
+    found = route.places()
+    if not found:
         warn(_("no known place for these"))
         return
-    places = dict(left)
+    places = {where: place for where, place, _visits in found}
     if FZF:
         lines = []
-        for where, place in left:
+        for where, place, visits in found:
             _world, x, y = parse_spot(where)
             far = route.distance(where)
+            seen = f"x{visits}" if visits else ""
             lines.append(
-                f"{where}\t{'-' if far is None else far:>3}  {f'[{x},{y}]':<9}  {route.describe(place)}"
+                f"{where}\t{seen:<3}{'-' if far is None else far:>3}"
+                f"  {f'[{x},{y}]':<9}  {route.describe(place)}"
             )
         chosen, _typed = fzf(lines, _("next"), "", "--no-multi")
         where = chosen[0] if chosen else None
     else:
-        where = left[0][0]
+        where = found[0][0]
     if where:
         route.go(where, places[where])
 
 
 def pick_resources(atlas, query):
-    """Resources marked in fzf; without fzf, comma separated names."""
-    if FZF:
-        lines = [f"{r}\t{atlas.name(r)}" for r in atlas.all()]
-        chosen, _typed = fzf(lines, _("resources"), query, "--multi")
-        return chosen
-    return [r for r in map(atlas.exact, query.split(",")) if r]
+    """Resources named with commas between them, or marked in fzf."""
+    names = [name.strip() for name in query.split(",") if name.strip()]
+    known = [atlas.exact(name) for name in names]
+    if "," in query or not FZF:
+        for name, resource in zip(names, known):
+            if not resource:
+                warn(f"{_('not known')}: {name}")
+        return [r for r in known if r]
+    lines = [f"{r}\t{atlas.name(r)}" for r in atlas.all()]
+    hint = f"--header={_('tab marks several, enter takes them')}"
+    chosen, _typed = fzf(lines, _("resources"), query, "--multi", hint)
+    return chosen
+
+
+def choose(route, rest, keep):
+    """Set the route's resources, or with `keep` add to them."""
+    atlas = route.atlas
+    prepare(atlas)
+    chosen = pick_resources(atlas, rest)
+    if not chosen:
+        return
+    prepare(atlas, chosen)
+    route.choose(list(dict.fromkeys([*(route.state["resources"] if keep else []), *chosen])))
+    names = ", ".join(map(atlas.name, route.state["resources"]))
+    print(f"  {names}: {len(route.places())} {_('place(s)')}")
 
 
 def resolve(atlas, text):
@@ -467,12 +505,20 @@ def add_here(route, rest):
     if not route.position:
         warn(_("set your position first, e.g. [22,-23]"))
         return
-    match = re.match(r"^(.*?)(?:\s+(\d+))?$", rest)
-    text, count = match[1].strip(), int(match[2] or 1)
-    if not text or count < 1:
+    match = re.match(r"^(.*?)\s*(?:(?<!\S)(\d+))?$", rest)
+    text, count = match[1], int(match[2] or 1)
+    mine = route.state["resources"]
+    if count < 1 or not (text or mine):
         warn(_("which resource? e.g. + iron 3"))
         return
-    resource = resolve(route.atlas, text)
+    if text:
+        resource = resolve(route.atlas, text)
+    elif len(mine) == 1 or not FZF:
+        resource = mine[0]
+    else:
+        lines = [f"{r}\t{route.atlas.name(r)}" for r in mine]
+        chosen, _typed = fzf(lines, "+", "", "--no-multi")
+        resource = chosen[0] if chosen else None
     if resource:
         route.atlas.add(resource, route.here(), count)
         x, y = route.position
@@ -506,8 +552,8 @@ def prompt(route):
     where = f"[{route.position[0]},{route.position[1]}]" if route.position else f"[{_('position?')}]"
     names = ", ".join(map(route.atlas.name, route.state["resources"]))
     if names:
-        done, total = route.total() - len(route.left()), route.total()
-        names = f" {names} {done}/{total}"
+        done, total, number = route.progress()
+        names = f" {names} {done}/{total}" + (f" {_('round')} {number}" if number > 1 else "")
     # \001 \002: readline must not count the colour codes as width.
     return f"\001\033[35m\002{where}\001\033[0m\002{names} › " if TTY else f"{where}{names} › "
 
@@ -529,13 +575,8 @@ def command(route, line):
         return False
     elif head == "?":
         print(ENGLISH_HELP if _("HELP") == "HELP" else _("HELP"))
-    elif head == "r":
-        prepare(atlas)
-        chosen = pick_resources(atlas, rest)
-        if chosen:
-            prepare(atlas, chosen)
-            route.choose(chosen)
-            print(f"  {', '.join(map(atlas.name, chosen))}: {route.total()} {_('place(s)')}")
+    elif head in ("r", "a"):
+        choose(route, rest, keep=head == "a")
     elif head == "+":
         add_here(route, rest)
     elif head == "-":
@@ -547,8 +588,8 @@ def command(route, line):
         else:
             warn(_("nothing to undo"))
     elif head == "n":
-        route.restart()
-        print(f"  {_('round started again')}")
+        route.forget()
+        print(f"  {_('visits forgotten')}")
     elif head == "maj":
         try:
             atlas.refresh(route.state["resources"])
@@ -573,7 +614,7 @@ def main():
     atlas = Atlas(args.lang)
     route = Route(atlas)
     prepare(atlas, route.state["resources"])
-    print(dim(_("enter next · r resources · [x,y] position · + - save/remove · z undo · ? help · q quit")))
+    print(dim(_("enter next · r choose · a add · [x,y] position · + - save/remove · z undo · ? help · q quit")))
     while True:
         try:
             line = input("\n" + prompt(route)).strip()
